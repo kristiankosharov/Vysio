@@ -13,6 +13,7 @@ import com.vysio.domain.usecase.ReadPhotoUseCase
 import com.vysio.domain.usecase.SaveNoteUseCase
 import androidx.appstate.transform.testing.TransformTestScope
 import androidx.appstate.transform.testing.transformTest
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -36,7 +37,8 @@ class SnapViewModelTest {
     private class FakePhotos(var reading: PhotoReading) : PhotoRepository {
         val deleted = mutableListOf<String>()
         var reads = 0
-        override suspend fun read(uri: String): PhotoReading { reads++; return reading }
+        var gate: CompletableDeferred<Unit>? = null // set it to hold a read open
+        override suspend fun read(uri: String): PhotoReading { reads++; gate?.await(); return reading }
         override suspend fun delete(photoPath: String) { deleted += photoPath }
     }
 
@@ -118,5 +120,45 @@ class SnapViewModelTest {
         settle()
         assertEquals(2, photos.reads)
         assertEquals(SnapUiState.Review(note, emptyList()), vm.state.value.snap)
+    }
+
+    @Test fun closeLeavesAnErrorWithoutSavingAnything() = transformTest {
+        val vm = newViewModel()
+        photos.reading = PhotoReading.Failed(PhotoError.SERVICE)
+        vm.onPhoto("content://x")
+        settle()
+        vm.close()
+        settle()
+        assertEquals(SnapUiState.Idle, vm.state.value.snap)
+        assertEquals(emptyList<Note>(), notes.saved.value)
+    }
+
+    @Test fun retryWithoutAPhotoJustCloses() = transformTest {
+        val vm = newViewModel()
+        vm.retry()
+        settle()
+        assertEquals(SnapUiState.Idle, vm.state.value.snap)
+        assertEquals(0, photos.reads)
+    }
+
+    @Test fun saveAndDiscardDoNothingOutsideReview() = transformTest {
+        val vm = newViewModel()
+        vm.save(NoteDraft("x", null, "", "", ""))
+        vm.discard()
+        settle()
+        assertEquals(emptyList<Note>(), notes.saved.value)
+        assertEquals(emptyList<String>(), photos.deleted)
+    }
+
+    @Test fun showsReadingWhileGeminiWorks() = transformTest {
+        val vm = newViewModel()
+        photos.gate = CompletableDeferred()
+        vm.onPhoto("content://x")
+        settle()
+        assertEquals(SnapUiState.Reading, vm.state.value.snap)
+
+        photos.gate!!.complete(Unit)
+        settle()
+        assertEquals(SnapUiState.Review(note, listOf("10")), vm.state.value.snap)
     }
 }

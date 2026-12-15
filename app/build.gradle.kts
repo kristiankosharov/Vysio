@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.google.services)
+    alias(libs.plugins.kover)
 }
 
 android {
@@ -78,10 +79,59 @@ dependencies {
     testImplementation(libs.json)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.appstate.transform.testing)
+    testImplementation(libs.mockk)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+// Unit-test coverage of the app's logic: data, domain, ViewModels and helpers.
+// Run: ./gradlew koverHtmlReportDebug (report) or ./gradlew koverVerifyDebug (fails under 90%).
+kover {
+    reports {
+        filters {
+            excludes {
+                // Compose UI is not unit-tested here: composables and the code that only draws.
+                annotatedBy("androidx.compose.runtime.Composable")
+                classes(
+                    "*ComposableSingletons*",
+                    "com.vysio.ui.theme.*",
+                    "com.vysio.ui.components.VysioIcons*",
+                    "com.vysio.ui.components.VysioMarkKt*",
+                    "com.vysio.ui.components.MarkPaths*",
+                    "com.vysio.ui.components.ButtonsKt*",
+                    "com.vysio.ui.components.StatusScreensKt*",
+                    "com.vysio.ui.*.*ScreenKt*",
+                    "com.vysio.ui.*.*RouteKt*",
+                    "com.vysio.ui.VysioRootKt*",
+                    "com.vysio.ui.Screen",
+                    // Android entry points and Hilt wiring.
+                    "com.vysio.MainActivity*",
+                    "com.vysio.VysioApp*",
+                    "com.vysio.di.*",
+                    // Room's database class and builder: covered by Room itself, needs a device.
+                    "com.vysio.data.local.NotesDb*",
+                    // Generated code: Hilt, Dagger, Room, BuildConfig.
+                    "*Hilt_*",
+                    "*_HiltModules*",
+                    "*_Factory*",
+                    "*_MembersInjector*",
+                    "*_GeneratedInjector*",
+                    "*_Impl*",
+                    "dagger.hilt.internal.*",
+                    "hilt_aggregated_deps.*",
+                    "com.vysio.BuildConfig",
+                )
+            }
+        }
+        variant("debug") {
+            verify {
+                rule("Line coverage of the app's logic") {
+                    minBound(90)
+                }
+            }
+        }
+    }
 }

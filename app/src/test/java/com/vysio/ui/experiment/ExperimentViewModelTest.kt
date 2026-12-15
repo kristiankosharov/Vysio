@@ -55,4 +55,10 @@ class ExperimentViewModelTest {
         assertEquals(results, vm.state.results)
         assertNull(vm.state.error)
     }
+
+    @Test fun retryBeforeAnyPhotoDoesNothing() {
+        vm.retry()
+        assertEquals(ExperimentState(), vm.state)
+        assertEquals(emptyList<String>(), experiments.uris)
+    }
 }

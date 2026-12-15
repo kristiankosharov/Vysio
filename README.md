@@ -91,7 +91,16 @@ app/src/main/java/com/vysio/
 ## Tests
 
 ```bash
-./gradlew testDebugUnitTest
+./gradlew testDebugUnitTest      # run the unit tests
+./gradlew koverHtmlReportDebug   # coverage report: app/build/reports/kover/htmlDebug/index.html
+./gradlew koverVerifyDebug       # fails if line coverage drops below 90%
 ```
 
-Unit tests cover the Gemini JSON parser and the Room mapping, the note-draft save rules, and both ViewModels. The ViewModel tests use fake repositories and AppState's `transformTest`.
+The unit tests cover:
+- **data:** the Gemini JSON parser and schema, the Room mapping, the repositories (including how every error maps to a `PhotoError`), the photo-size experiment, the Gemini reader, and photo storage and decoding.
+- **domain:** the note-draft save rules.
+- **ui:** both ViewModels, using fake repositories and AppState's `transformTest`, plus the formatting, colour and message helpers.
+
+Android, Firebase and image types are replaced with MockK.
+
+Coverage is measured with [Kover](https://github.com/Kotlin/kotlinx-kover) on the app's logic. Compose UI (composables, theme, drawing), Hilt modules, Android entry points, Room's database class and generated code are excluded. See the `kover` block in `app/build.gradle.kts`.

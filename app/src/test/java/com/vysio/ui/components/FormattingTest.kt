@@ -1,0 +1,30 @@
+package com.vysio.ui.components
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.LocalDate
+import java.util.Locale
+
+class FormattingTest {
+
+    @Test fun wholeAmountsHaveNoDecimals() {
+        assertEquals("42", formatAmount(42.0))
+        assertEquals("42.5", formatAmount(42.5))
+    }
+
+    @Test fun datesRoundTripThroughDatePickerMillis() {
+        val date = LocalDate.of(2026, 12, 18)
+        assertEquals(1_797_552_000_000L, date.toUtcMillis()) // UTC midnight
+        assertEquals(date, utcMillisToLocalDate(date.toUtcMillis()))
+    }
+
+    @Test fun prettyUsesTheMediumLocalizedFormat() {
+        val default = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.US)
+            assertEquals("Dec 18, 2026", LocalDate.of(2026, 12, 18).pretty())
+        } finally {
+            Locale.setDefault(default)
+        }
+    }
+}
