@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 
 fun LocalDate.pretty(): String = format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 
@@ -14,3 +15,6 @@ fun formatAmount(value: Double): String =
 // The Material date picker works in UTC-midnight millis.
 fun LocalDate.toUtcMillis(): Long = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 fun utcMillisToLocalDate(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+
+/** A similarity score as the course prints it: two decimals, "0.83". */
+fun formatScore(score: Float): String = String.format(Locale.US, "%.2f", score)

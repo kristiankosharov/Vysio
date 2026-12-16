@@ -70,6 +70,9 @@ dependencies {
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.appstate.transform)
 
+    // LiteRT-LM: runs the embedding model on the phone (Day 16).
+    implementation(libs.litertlm.android)
+
     // Room: the one notes table every later day reads from.
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
@@ -103,16 +106,19 @@ kover {
                     "com.vysio.ui.components.MarkPaths*",
                     "com.vysio.ui.components.ButtonsKt*",
                     "com.vysio.ui.components.StatusScreensKt*",
+                    "com.vysio.ui.components.EmbeddingKt*",
                     "com.vysio.ui.*.*ScreenKt*",
                     "com.vysio.ui.*.*RouteKt*",
                     "com.vysio.ui.VysioRootKt*",
-                    "com.vysio.ui.Screen",
+                    "com.vysio.ui.Destination*",
                     // Android entry points and Hilt wiring.
                     "com.vysio.MainActivity*",
                     "com.vysio.VysioApp*",
                     "com.vysio.di.*",
                     // Room's database class and builder: covered by Room itself, needs a device.
                     "com.vysio.data.local.NotesDb*",
+                    // LiteRT-LM's native engine and a real model file: needs a device.
+                    "com.vysio.data.embedding.LiteRtEmbedder*",
                     // Generated code: Hilt, Dagger, Room, BuildConfig.
                     "*Hilt_*",
                     "*_HiltModules*",

@@ -13,20 +13,46 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.vysio.ui.components.AuroraBackground
+import com.vysio.ui.detail.NoteDetailRoute
 import com.vysio.ui.experiment.ExperimentRoute
+import com.vysio.ui.meaning.MeaningLabRoute
 import com.vysio.ui.snap.SnapRoute
 
-private enum class Screen { Notes, Lab }
+/** Where the app is. Saved as a plain string, so the back stack survives rotation and process death. */
+private sealed interface Destination {
+    data object Notes : Destination
+    data object PhotoLab : Destination
+    data object MeaningLab : Destination
+    data class NoteDetail(val id: Long) : Destination
+}
 
-/** The two top-level screens. The Lab slides in from the right; back slides it out again. */
+private fun Destination.route(): String = when (this) {
+    Destination.Notes -> "notes"
+    Destination.PhotoLab -> "photo-lab"
+    Destination.MeaningLab -> "meaning-lab"
+    is Destination.NoteDetail -> "note/$id"
+}
+
+private fun destination(route: String): Destination = when {
+    route == "photo-lab" -> Destination.PhotoLab
+    route == "meaning-lab" -> Destination.MeaningLab
+    route.startsWith("note/") -> route.removePrefix("note/").toLongOrNull()?.let(Destination::NoteDetail) ?: Destination.Notes
+    else -> Destination.Notes
+}
+
+/** The top-level screens. New ones slide in from the right; back slides them out again. */
 @Composable
 fun VysioRoot() {
-    var screen by rememberSaveable { mutableStateOf(Screen.Notes) }
+    var routes by rememberSaveable { mutableStateOf(arrayListOf("notes")) }
+    var forward by rememberSaveable { mutableStateOf(true) }
+    val open = { to: Destination -> forward = true; routes = ArrayList(routes + to.route()) }
+    val back = { forward = false; routes = ArrayList(routes.dropLast(1)) }
+
     AuroraBackground {
         AnimatedContent(
-            targetState = screen,
+            targetState = destination(routes.last()),
             transitionSpec = {
-                if (targetState == Screen.Lab) {
+                if (forward) {
                     (slideInHorizontally { it } + fadeIn()) togetherWith (slideOutHorizontally { -it / 3 } + fadeOut())
                 } else {
                     (slideInHorizontally { -it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { it } + fadeOut())
@@ -34,12 +60,20 @@ fun VysioRoot() {
             },
             label = "root",
         ) { target ->
+            if (target != Destination.Notes) BackHandler(onBack = back)
             when (target) {
-                Screen.Notes -> SnapRoute(onOpenLab = { screen = Screen.Lab })
-                Screen.Lab -> {
-                    BackHandler { screen = Screen.Notes }
-                    ExperimentRoute(onBack = { screen = Screen.Notes })
-                }
+                Destination.Notes -> SnapRoute(
+                    onOpenNote = { open(Destination.NoteDetail(it)) },
+                    onOpenPhotoLab = { open(Destination.PhotoLab) },
+                    onOpenMeaningLab = { open(Destination.MeaningLab) },
+                )
+                Destination.PhotoLab -> ExperimentRoute(onBack = back)
+                Destination.MeaningLab -> MeaningLabRoute(onBack = back)
+                is Destination.NoteDetail -> NoteDetailRoute(
+                    noteId = target.id,
+                    onBack = back,
+                    onOpenNote = { open(Destination.NoteDetail(it)) },
+                )
             }
         }
     }

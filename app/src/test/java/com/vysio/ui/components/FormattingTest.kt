@@ -27,4 +27,9 @@ class FormattingTest {
             Locale.setDefault(default)
         }
     }
+
+    @Test fun scoresHaveTwoDecimals() {
+        assertEquals("0.83", formatScore(0.8251f))
+        assertEquals("-0.10", formatScore(-0.1f))
+    }
 }

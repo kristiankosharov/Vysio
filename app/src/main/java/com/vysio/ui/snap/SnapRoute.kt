@@ -30,7 +30,11 @@ import java.io.File
 
 /** Owns the camera and picker launchers, and shows the screen that matches the state. */
 @Composable
-fun SnapRoute(onOpenLab: () -> Unit, vm: SnapViewModel = hiltViewModel()) {
+fun SnapRoute(
+    onOpenNote: (Long) -> Unit,
+    onOpenPhotoLab: () -> Unit,
+    onOpenMeaningLab: () -> Unit,
+    vm: SnapViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val state by vm.state
 
@@ -60,7 +64,14 @@ fun SnapRoute(onOpenLab: () -> Unit, vm: SnapViewModel = hiltViewModel()) {
         label = "screen",
     ) { snap ->
         when (snap) {
-            SnapUiState.Idle -> NotesScreen(state.notes, onTakePhoto = takePhoto, onChoosePhoto = choosePhoto, onOpenLab = onOpenLab)
+            SnapUiState.Idle -> NotesScreen(
+                state.notes,
+                onTakePhoto = takePhoto,
+                onChoosePhoto = choosePhoto,
+                onOpenNote = onOpenNote,
+                onOpenPhotoLab = onOpenPhotoLab,
+                onOpenMeaningLab = onOpenMeaningLab,
+            )
             SnapUiState.Reading -> {
                 BackHandler(onBack = vm::close)
                 ReadingScreen()

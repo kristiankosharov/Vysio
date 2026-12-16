@@ -37,6 +37,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -76,7 +78,14 @@ import com.vysio.ui.theme.BrandTextBrush
 import com.vysio.ui.theme.VysioColors
 
 @Composable
-fun NotesScreen(notes: List<Note>, onTakePhoto: () -> Unit, onChoosePhoto: () -> Unit, onOpenLab: () -> Unit) {
+fun NotesScreen(
+    notes: List<Note>,
+    onTakePhoto: () -> Unit,
+    onChoosePhoto: () -> Unit,
+    onOpenNote: (Long) -> Unit,
+    onOpenPhotoLab: () -> Unit,
+    onOpenMeaningLab: () -> Unit,
+) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     // Cards stagger in the first time they're shown, not every time they scroll back into view.
     val seen = remember { mutableSetOf<Long>() }
@@ -84,7 +93,7 @@ fun NotesScreen(notes: List<Note>, onTakePhoto: () -> Unit, onChoosePhoto: () ->
     Box(Modifier.fillMaxSize()) {
         if (notes.isEmpty()) {
             EmptyNotes(Modifier.fillMaxSize().safeDrawingPadding())
-            LabButton(onOpenLab, Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(16.dp))
+            LabsMenu(onOpenPhotoLab, onOpenMeaningLab, Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(16.dp))
         } else {
             val bars = WindowInsets.systemBars.asPaddingValues()
             LazyColumn(
@@ -96,10 +105,10 @@ fun NotesScreen(notes: List<Note>, onTakePhoto: () -> Unit, onChoosePhoto: () ->
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "header") { Header(notes, onOpenLab, Modifier.padding(bottom = 8.dp).enterAnimation()) }
+                item(key = "header") { Header(notes, onOpenPhotoLab, onOpenMeaningLab, Modifier.padding(bottom = 8.dp).enterAnimation()) }
                 itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
                     val firstTime = remember { seen.add(note.id) }
-                    NoteCard(note, Modifier.animateItem().enterAnimation(index + 1, enabled = firstTime))
+                    NoteCard(note, { onOpenNote(note.id) }, Modifier.animateItem().enterAnimation(index + 1, enabled = firstTime))
                 }
             }
         }
@@ -127,7 +136,11 @@ fun NotesScreen(notes: List<Note>, onTakePhoto: () -> Unit, onChoosePhoto: () ->
 }
 
 @Composable
-private fun Header(notes: List<Note>, onOpenLab: () -> Unit, modifier: Modifier = Modifier) {
+private fun Header(
+    notes: List<Note>,
+    onOpenPhotoLab: () -> Unit,
+    onOpenMeaningLab: () -> Unit,
+    modifier: Modifier = Modifier) {
     val counts = notes.groupingBy { it.kind }.eachCount()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(
@@ -137,7 +150,7 @@ private fun Header(notes: List<Note>, onOpenLab: () -> Unit, modifier: Modifier 
         ) {
             VysioMark(Modifier.size(44.dp))
             Text("Vysio", Modifier.weight(1f), style = MaterialTheme.typography.displaySmall.copy(brush = BrandTextBrush))
-            LabButton(onOpenLab)
+            LabsMenu(onOpenPhotoLab, onOpenMeaningLab)
         }
         Text(
             "${if (notes.size == 1) "1 note" else "${notes.size} notes"} · snap it, I'll read it",
@@ -154,7 +167,7 @@ private fun Header(notes: List<Note>, onOpenLab: () -> Unit, modifier: Modifier 
 }
 
 @Composable
-private fun NoteCard(note: Note, modifier: Modifier = Modifier) {
+private fun NoteCard(note: Note, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val accent = note.kind.accent()
     val shape = RoundedCornerShape(24.dp)
     val facts = listOfNotNull(
@@ -163,7 +176,8 @@ private fun NoteCard(note: Note, modifier: Modifier = Modifier) {
         note.todos.size.takeIf { it > 0 }?.let { if (it == 1) "1 to-do" else "$it to-dos" },
     )
     Surface(
-        modifier
+        onClick = onClick,
+        modifier = modifier
             .fillMaxWidth()
             .shadow(10.dp, shape, ambientColor = accent.first(), spotColor = accent.last()),
         shape = shape,
@@ -217,28 +231,47 @@ private fun EmptyNotes(modifier: Modifier = Modifier) {
     }
 }
 
-/** Small pill that opens the photo-size lab. */
+/** Small "Labs" pill; it opens a menu with the photo-size lab and the meaning lab. */
 @Composable
-private fun LabButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f),
-        shadowElevation = 2.dp,
-    ) {
-        Row(
-            Modifier.padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+private fun LabsMenu(onOpenPhotoLab: () -> Unit, onOpenMeaningLab: () -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Surface(
+            onClick = { open = true },
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f),
+            shadowElevation = 2.dp,
         ) {
-            Box(
-                Modifier.size(28.dp).clip(CircleShape).background(Brush.linearGradient(listOf(VysioColors.Teal, VysioColors.Sky))),
-                contentAlignment = Alignment.Center,
-            ) { Icon(VysioIcons.Science, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp)) }
-            Text("Lab", style = MaterialTheme.typography.labelLarge)
+            Row(
+                Modifier.padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LabIcon(VysioIcons.Science, listOf(VysioColors.Teal, VysioColors.Sky))
+                Text("Labs", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(20.dp)) {
+            DropdownMenuItem(
+                text = { Text("Photo size lab") },
+                leadingIcon = { LabIcon(VysioIcons.Science, listOf(VysioColors.Teal, VysioColors.Sky)) },
+                onClick = { open = false; onOpenPhotoLab() },
+            )
+            DropdownMenuItem(
+                text = { Text("Meaning lab") },
+                leadingIcon = { LabIcon(VysioIcons.Sparkle, listOf(VysioColors.Violet, VysioColors.Pink)) },
+                onClick = { open = false; onOpenMeaningLab() },
+            )
         }
     }
+}
+
+@Composable
+private fun LabIcon(icon: ImageVector, colors: List<Color>) {
+    Box(
+        Modifier.size(28.dp).clip(CircleShape).background(Brush.linearGradient(colors)),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp)) }
 }
 
 /** A round gradient button that breathes; tapping it turns + into × and springs out two actions. */
