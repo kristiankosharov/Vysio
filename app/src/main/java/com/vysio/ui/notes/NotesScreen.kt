@@ -85,6 +85,7 @@ fun NotesScreen(
     onOpenNote: (Long) -> Unit,
     onOpenPhotoLab: () -> Unit,
     onOpenMeaningLab: () -> Unit,
+    onOpenSearch: () -> Unit,
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     // Cards stagger in the first time they're shown, not every time they scroll back into view.
@@ -105,7 +106,7 @@ fun NotesScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "header") { Header(notes, onOpenPhotoLab, onOpenMeaningLab, Modifier.padding(bottom = 8.dp).enterAnimation()) }
+                item(key = "header") { Header(notes, onOpenPhotoLab, onOpenMeaningLab, onOpenSearch, Modifier.padding(bottom = 8.dp).enterAnimation()) }
                 itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
                     val firstTime = remember { seen.add(note.id) }
                     NoteCard(note, { onOpenNote(note.id) }, Modifier.animateItem().enterAnimation(index + 1, enabled = firstTime))
@@ -140,6 +141,7 @@ private fun Header(
     notes: List<Note>,
     onOpenPhotoLab: () -> Unit,
     onOpenMeaningLab: () -> Unit,
+    onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier) {
     val counts = notes.groupingBy { it.kind }.eachCount()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -150,6 +152,7 @@ private fun Header(
         ) {
             VysioMark(Modifier.size(44.dp))
             Text("Vysio", Modifier.weight(1f), style = MaterialTheme.typography.displaySmall.copy(brush = BrandTextBrush))
+            SearchButton(onOpenSearch)
             LabsMenu(onOpenPhotoLab, onOpenMeaningLab)
         }
         Text(
@@ -263,6 +266,17 @@ private fun LabsMenu(onOpenPhotoLab: () -> Unit, onOpenMeaningLab: () -> Unit, m
                 onClick = { open = false; onOpenMeaningLab() },
             )
         }
+    }
+}
+
+/** A round gradient search button: search by words and by meaning. */
+@Composable
+private fun SearchButton(onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = CircleShape, shadowElevation = 2.dp, color = Color.Transparent) {
+        Box(
+            Modifier.size(40.dp).background(Brush.linearGradient(listOf(VysioColors.Violet, VysioColors.Sky))),
+            contentAlignment = Alignment.Center,
+        ) { Icon(VysioIcons.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(20.dp)) }
     }
 }
 

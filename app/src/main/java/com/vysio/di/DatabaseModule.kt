@@ -3,6 +3,7 @@ package com.vysio.di
 import android.content.Context
 import com.vysio.data.local.NoteDao
 import com.vysio.data.local.NotesDb
+import com.vysio.data.local.ProbeDao
 import com.vysio.data.local.openNotesDb
 import dagger.Module
 import dagger.Provides
@@ -19,4 +20,7 @@ object DatabaseModule {
 
     @Provides
     fun noteDao(db: NotesDb): NoteDao = db.notes()
+
+    @Provides
+    fun probeDao(db: NotesDb): ProbeDao = db.probes()
 }

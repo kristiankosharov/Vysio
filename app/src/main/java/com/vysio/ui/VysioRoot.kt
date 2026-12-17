@@ -16,6 +16,8 @@ import com.vysio.ui.components.AuroraBackground
 import com.vysio.ui.detail.NoteDetailRoute
 import com.vysio.ui.experiment.ExperimentRoute
 import com.vysio.ui.meaning.MeaningLabRoute
+import com.vysio.ui.search.SearchRoute
+import com.vysio.ui.search.SearchTestRoute
 import com.vysio.ui.snap.SnapRoute
 
 /** Where the app is. Saved as a plain string, so the back stack survives rotation and process death. */
@@ -23,6 +25,8 @@ private sealed interface Destination {
     data object Notes : Destination
     data object PhotoLab : Destination
     data object MeaningLab : Destination
+    data object Search : Destination
+    data object SearchTest : Destination
     data class NoteDetail(val id: Long) : Destination
 }
 
@@ -30,12 +34,16 @@ private fun Destination.route(): String = when (this) {
     Destination.Notes -> "notes"
     Destination.PhotoLab -> "photo-lab"
     Destination.MeaningLab -> "meaning-lab"
+    Destination.Search -> "search"
+    Destination.SearchTest -> "search-test"
     is Destination.NoteDetail -> "note/$id"
 }
 
 private fun destination(route: String): Destination = when {
     route == "photo-lab" -> Destination.PhotoLab
     route == "meaning-lab" -> Destination.MeaningLab
+    route == "search" -> Destination.Search
+    route == "search-test" -> Destination.SearchTest
     route.startsWith("note/") -> route.removePrefix("note/").toLongOrNull()?.let(Destination::NoteDetail) ?: Destination.Notes
     else -> Destination.Notes
 }
@@ -66,9 +74,16 @@ fun VysioRoot() {
                     onOpenNote = { open(Destination.NoteDetail(it)) },
                     onOpenPhotoLab = { open(Destination.PhotoLab) },
                     onOpenMeaningLab = { open(Destination.MeaningLab) },
+                    onOpenSearch = { open(Destination.Search) },
                 )
                 Destination.PhotoLab -> ExperimentRoute(onBack = back)
                 Destination.MeaningLab -> MeaningLabRoute(onBack = back)
+                Destination.Search -> SearchRoute(
+                    onBack = back,
+                    onOpenNote = { open(Destination.NoteDetail(it)) },
+                    onOpenTest = { open(Destination.SearchTest) },
+                )
+                Destination.SearchTest -> SearchTestRoute(onBack = back)
                 is Destination.NoteDetail -> NoteDetailRoute(
                     noteId = target.id,
                     onBack = back,

@@ -18,3 +18,13 @@ fun utcMillisToLocalDate(millis: Long): LocalDate = Instant.ofEpochMilli(millis)
 
 /** A similarity score as the course prints it: two decimals, "0.83". */
 fun formatScore(score: Float): String = String.format(Locale.US, "%.2f", score)
+
+/** "meaning 0.62 · 2 words" under a search result. */
+fun matchLine(cosine: Float, words: Int): String =
+    "meaning ${formatScore(cosine)} · ${if (words == 1) "1 word" else "$words words"}"
+
+/** Recall as a percentage, "80%". */
+fun formatPercent(value: Float): String = "${Math.round(value * 100)}%"
+
+/** Milliseconds, one decimal under 10 ms: "3.4 ms", "120 ms". */
+fun formatMs(ms: Float): String = if (ms < 10f) String.format(Locale.US, "%.1f ms", ms) else "${Math.round(ms)} ms"

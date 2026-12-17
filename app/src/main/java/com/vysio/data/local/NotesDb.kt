@@ -5,11 +5,14 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [NoteEntity::class], version = 1, exportSchema = false)
+@Database(entities = [NoteEntity::class, ProbeEntity::class], version = 2, exportSchema = false)
 abstract class NotesDb : RoomDatabase() {
     abstract fun notes(): NoteDao
+    abstract fun probes(): ProbeDao
 }
 
 /** Called once, by DatabaseModule. */
 fun openNotesDb(context: Context) =
-    Room.databaseBuilder(context, NotesDb::class.java, "notes.db").build()
+    Room.databaseBuilder(context, NotesDb::class.java, "notes.db")
+        .addMigrations(MIGRATION_1_2)
+        .build()

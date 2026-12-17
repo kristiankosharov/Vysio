@@ -32,4 +32,12 @@ class FormattingTest {
         assertEquals("0.83", formatScore(0.8251f))
         assertEquals("-0.10", formatScore(-0.1f))
     }
+
+    @Test fun searchMatchLineRecallAndMilliseconds() {
+        assertEquals("meaning 0.62 · 2 words", matchLine(0.6213f, 2))
+        assertEquals("meaning 0.10 · 1 word", matchLine(0.1f, 1))
+        assertEquals("80%", formatPercent(0.8f))
+        assertEquals("3.4 ms", formatMs(3.44f))
+        assertEquals("120 ms", formatMs(119.6f))
+    }
 }

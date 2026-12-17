@@ -2,9 +2,12 @@ package com.vysio.testing
 
 import com.vysio.data.embedding.Embedder
 import com.vysio.data.embedding.EmbedderProvider
+import com.vysio.data.index.IndexScheduler
 import com.vysio.data.embedding.normalize
 import com.vysio.data.model.Note
+import com.vysio.data.model.Probe
 import com.vysio.data.repository.NoteRepository
+import com.vysio.data.repository.ProbeRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,3 +56,21 @@ fun note(id: Long, title: String, text: String = "") = Note(
     id = id, kind = com.vysio.data.model.NoteKind.OTHER, title = title, text = text,
     date = null, amount = null, todos = emptyList(), photoPath = null,
 )
+
+/** Counts the requests; [running] is what the screen sees as "Indexing your notes…". */
+class FakeIndexScheduler : IndexScheduler {
+    var requests = 0
+    val running = MutableStateFlow(false)
+    override fun indexSoon() { requests++ }
+    override fun indexing(): Flow<Boolean> = running
+}
+
+class FakeProbeRepository(probes: List<Probe> = emptyList()) : ProbeRepository {
+    val saved = MutableStateFlow(probes)
+    private var nextId = (probes.maxOfOrNull { it.id } ?: 0) + 1
+    override fun observeAll(): Flow<List<Probe>> = saved
+    override suspend fun getAll() = saved.value
+    override suspend fun add(question: String, noteId: Long): Long =
+        nextId++.also { saved.value = saved.value + Probe(it, question.trim(), noteId) }
+    override suspend fun delete(id: Long) { saved.value = saved.value.filterNot { it.id == id } }
+}

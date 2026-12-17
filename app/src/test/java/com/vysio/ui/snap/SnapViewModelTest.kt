@@ -43,12 +43,13 @@ class SnapViewModelTest {
     }
 
     private val notes = FakeNotes()
+    private val index = com.vysio.testing.FakeIndexScheduler()
     private val photos = FakePhotos(PhotoReading.Read(note, listOf("10")))
 
     /** As in the AppState docs: the ViewModel runs in the test's background scope and dispatcher. */
     private fun TransformTestScope.newViewModel() = SnapViewModel(
         ObserveNotesUseCase(notes), ReadPhotoUseCase(photos),
-        SaveNoteUseCase(notes), DiscardPhotoUseCase(photos),
+        SaveNoteUseCase(notes, index), DiscardPhotoUseCase(photos),
         stateDispatcher = testDispatcher,
         scope = backgroundScope,
     )
@@ -75,6 +76,7 @@ class SnapViewModelTest {
         assertEquals(SnapUiState.Idle, vm.state.value.snap)
         assertEquals("Power bill", notes.saved.value.single().title)
         assertEquals(12.0, notes.saved.value.single().amount!!, 0.0)
+        assertEquals(1, index.requests) // indexed for search after the save
     }
 
     @Test fun savedNotesShowUpInTheState() = transformTest {

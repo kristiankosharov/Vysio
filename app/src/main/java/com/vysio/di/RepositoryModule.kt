@@ -4,7 +4,11 @@ import com.vysio.data.repository.EmbeddingRepository
 import com.vysio.data.repository.EmbeddingRepositoryImpl
 import com.vysio.data.repository.ExperimentRepository
 import com.vysio.data.repository.ExperimentRepositoryImpl
+import com.vysio.data.repository.NoteIndexRepository
+import com.vysio.data.repository.NoteIndexRepositoryImpl
 import com.vysio.data.repository.NoteRepositoryImpl
+import com.vysio.data.repository.ProbeRepository
+import com.vysio.data.repository.ProbeRepositoryImpl
 import com.vysio.data.repository.PhotoRepositoryImpl
 import com.vysio.data.repository.NoteRepository
 import com.vysio.data.repository.PhotoRepository
@@ -20,5 +24,7 @@ abstract class RepositoryModule {
     @Binds @Singleton abstract fun notes(impl: NoteRepositoryImpl): NoteRepository
     @Binds @Singleton abstract fun photos(impl: PhotoRepositoryImpl): PhotoRepository
     @Binds @Singleton abstract fun embeddings(impl: EmbeddingRepositoryImpl): EmbeddingRepository
+    @Binds @Singleton abstract fun noteIndex(impl: NoteIndexRepositoryImpl): NoteIndexRepository
+    @Binds @Singleton abstract fun probes(impl: ProbeRepositoryImpl): ProbeRepository
     @Binds @Singleton abstract fun experiments(impl: ExperimentRepositoryImpl): ExperimentRepository
 }
