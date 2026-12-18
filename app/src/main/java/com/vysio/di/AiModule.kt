@@ -6,7 +6,9 @@ import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
+import com.vysio.data.ai.answerSchema
 import com.vysio.data.ai.noteSchema
+import com.vysio.data.ai.notesAnswerInstruction
 import com.vysio.data.ai.photoReaderInstruction
 import dagger.Module
 import dagger.Provides
@@ -17,6 +19,9 @@ import javax.inject.Singleton
 
 /** The Gemini model that turns a photo into a note. Other features will add their own qualifiers. */
 @Qualifier @Retention(AnnotationRetention.BINARY) annotation class PhotoReaderModel
+
+/** The Gemini model that answers questions from the user's notes, with citations. */
+@Qualifier @Retention(AnnotationRetention.BINARY) annotation class NotesAnswerModel
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -31,6 +36,22 @@ object AiModule {
                     temperature = 0f // steady answers
                     responseMimeType = "application/json"
                     responseSchema = noteSchema
+                },
+            )
+
+    @Provides @Singleton @NotesAnswerModel
+    fun notesAnswerModel(): GenerativeModel = buildNotesAnswerModel(notesAnswerInstruction())
+
+    /** Public so an experiment can build one with a rule taken out. */
+    fun buildNotesAnswerModel(instruction: String): GenerativeModel =
+        Firebase.ai(backend = GenerativeBackend.googleAI())
+            .generativeModel(
+                modelName = "gemini-3.5-flash-lite",
+                systemInstruction = content { text(instruction) },
+                generationConfig = generationConfig {
+                    temperature = 0f
+                    responseMimeType = "application/json"
+                    responseSchema = answerSchema
                 },
             )
 }

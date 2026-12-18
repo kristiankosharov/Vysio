@@ -1,5 +1,7 @@
 package com.vysio.di
 
+import com.vysio.data.repository.AnswerRepository
+import com.vysio.data.repository.AnswerRepositoryImpl
 import com.vysio.data.repository.EmbeddingRepository
 import com.vysio.data.repository.EmbeddingRepositoryImpl
 import com.vysio.data.repository.ExperimentRepository
@@ -26,5 +28,6 @@ abstract class RepositoryModule {
     @Binds @Singleton abstract fun embeddings(impl: EmbeddingRepositoryImpl): EmbeddingRepository
     @Binds @Singleton abstract fun noteIndex(impl: NoteIndexRepositoryImpl): NoteIndexRepository
     @Binds @Singleton abstract fun probes(impl: ProbeRepositoryImpl): ProbeRepository
+    @Binds @Singleton abstract fun answers(impl: AnswerRepositoryImpl): AnswerRepository
     @Binds @Singleton abstract fun experiments(impl: ExperimentRepositoryImpl): ExperimentRepository
 }

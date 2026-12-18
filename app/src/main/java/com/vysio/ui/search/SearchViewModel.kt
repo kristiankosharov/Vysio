@@ -72,6 +72,7 @@ class SearchViewModel internal constructor(
     }
 
     private var job: Job? = null
+    private var prefilled = false
 
     init {
         indexNotes.soon() // notes saved before search existed, or while the model was missing
@@ -88,6 +89,14 @@ class SearchViewModel internal constructor(
         if (text == query) return
         query = text
         start(wait = SEARCH_DELAY_MS)
+    }
+
+    /** Opened with words already (from Ask's "Search instead"): search them at once. Only the first time. */
+    fun prefill(text: String) {
+        if (prefilled || text.isBlank()) return
+        prefilled = true
+        query = text
+        start(wait = 0)
     }
 
     fun onModeChange(newMode: SearchMode) {

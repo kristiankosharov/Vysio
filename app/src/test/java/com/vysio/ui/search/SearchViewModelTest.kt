@@ -154,4 +154,17 @@ class SearchViewModelTest {
         assertEquals("bad model", vm.state.value.error)
         assertTrue(vm.state.value.results.isEmpty())
     }
+
+    @Test fun prefilledWordsAreSearchedAtOnceAndOnlyOnce() = transformTest {
+        val vm = newViewModel()
+        vm.prefill("") // nothing to search
+        vm.prefill("bill")
+        advanceUntilIdle(); advance() // no 300 ms wait
+        assertEquals("bill", vm.state.value.query)
+        assertEquals("Power bill", vm.state.value.results.first().note.title)
+        vm.onQueryChange("")
+        vm.prefill("bill") // e.g. after a rotation: the user's own change wins
+        settle()
+        assertEquals("", vm.state.value.query)
+    }
 }

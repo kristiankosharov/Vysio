@@ -64,10 +64,18 @@ import java.time.Instant
 import java.time.ZoneId
 
 @Composable
-fun SearchRoute(onBack: () -> Unit, onOpenNote: (Long) -> Unit, onOpenTest: () -> Unit, vm: SearchViewModel = hiltViewModel()) {
+fun SearchRoute(
+    onBack: () -> Unit,
+    onOpenNote: (Long) -> Unit,
+    onOpenTest: () -> Unit,
+    initialQuery: String = "",
+    vm: SearchViewModel = hiltViewModel(),
+) {
+    LaunchedEffect(initialQuery) { vm.prefill(initialQuery) }
     val state by vm.state
     SearchScreen(
         state = state,
+        initialQuery = initialQuery,
         onBack = onBack,
         onQueryChange = vm::onQueryChange,
         onModeChange = vm::onModeChange,
@@ -81,6 +89,7 @@ fun SearchRoute(onBack: () -> Unit, onOpenNote: (Long) -> Unit, onOpenTest: () -
 @Composable
 fun SearchScreen(
     state: SearchState,
+    initialQuery: String = "",
     onBack: () -> Unit,
     onQueryChange: (String) -> Unit,
     onModeChange: (SearchMode) -> Unit,
@@ -89,7 +98,7 @@ fun SearchScreen(
     onCheckModel: () -> Unit,
 ) {
     // The field lives here so typing never waits on the ViewModel; the ViewModel waits 300 ms to search.
-    var text by rememberSaveable { mutableStateOf(state.query) }
+    var text by rememberSaveable { mutableStateOf(initialQuery.ifEmpty { state.query }) }
     val focus = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (text.isEmpty()) focusRequester.requestFocus() }

@@ -48,12 +48,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.vysio.data.model.Note
 import com.vysio.domain.model.SIMILAR_LIMIT
 import com.vysio.domain.model.SimilarNote
+import com.vysio.domain.usecase.findQuote
 import com.vysio.ui.components.KindChip
 import com.vysio.ui.components.ModelMissingCard
 import com.vysio.ui.components.ScoreBar
@@ -73,11 +78,12 @@ fun NoteDetailRoute(
     noteId: Long,
     onBack: () -> Unit,
     onOpenNote: (Long) -> Unit,
+    highlight: String? = null,
     vm: NoteDetailViewModel = hiltViewModel(key = "note-$noteId"),
 ) {
     LaunchedEffect(noteId) { vm.show(noteId) }
     val state by vm.state
-    NoteDetailScreen(state, onBack = onBack, onOpenNote = onOpenNote, onRetrySimilar = vm::refreshSimilar)
+    NoteDetailScreen(state, onBack = onBack, onOpenNote = onOpenNote, onRetrySimilar = vm::refreshSimilar, highlight = highlight)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,6 +93,7 @@ fun NoteDetailScreen(
     onBack: () -> Unit,
     onOpenNote: (Long) -> Unit,
     onRetrySimilar: () -> Unit,
+    highlight: String? = null,
 ) {
     Scaffold(
         containerColor = Color.Transparent,
@@ -110,7 +117,7 @@ fun NoteDetailScreen(
         ) {
             when {
                 note != null -> {
-                    NoteBody(note, Modifier.enterAnimation(0))
+                    NoteBody(note, highlight, Modifier.enterAnimation(0))
                     SimilarSection(state.similar, onOpenNote, onRetrySimilar, Modifier.enterAnimation(1))
                 }
                 !state.loading -> Text(
@@ -125,7 +132,11 @@ fun NoteDetailScreen(
 }
 
 @Composable
-private fun NoteBody(note: Note, modifier: Modifier = Modifier) {
+private fun NoteBody(note: Note, highlight: String?, modifier: Modifier = Modifier) {
+    val marker = MaterialTheme.colorScheme.tertiaryContainer
+    // The quote an answer cited, marked where it really is: in the title or in the text.
+    val titleMark = remember(note.title, highlight) { highlight?.let { findQuote(note.title, it) } }
+    val textMark = remember(note.text, highlight) { highlight?.let { findQuote(note.text, it) } }
     var zoom by rememberSaveable { mutableStateOf(false) }
     val photo = rememberPhoto(note.photoPath, maxSide = 1200)
     val facts = listOfNotNull(
@@ -155,13 +166,13 @@ private fun NoteBody(note: Note, modifier: Modifier = Modifier) {
                 )
             }
         }
-        Text(note.title, style = MaterialTheme.typography.headlineSmall)
+        Text(note.title.marked(titleMark, marker), style = MaterialTheme.typography.headlineSmall)
         if (note.text.isNotBlank()) {
             // Long notes fold to a few lines, so "Similar notes" stays close.
-            var expanded by rememberSaveable { mutableStateOf(false) }
+            var expanded by rememberSaveable { mutableStateOf(textMark != null) } // the quote may be past line 6
             var overflows by remember { mutableStateOf(false) }
             Text(
-                note.text,
+                note.text.marked(textMark, marker),
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = if (expanded) Int.MAX_VALUE else 6,
                 overflow = TextOverflow.Ellipsis,
@@ -183,6 +194,11 @@ private fun NoteBody(note: Note, modifier: Modifier = Modifier) {
         }
     }
     if (zoom && note.photoPath != null) ZoomDialog(note.photoPath) { zoom = false }
+}
+
+private fun String.marked(range: IntRange?, color: Color): AnnotatedString = buildAnnotatedString {
+    append(this@marked)
+    if (range != null) addStyle(SpanStyle(background = color, fontWeight = FontWeight.SemiBold), range.first, range.last + 1)
 }
 
 @Composable

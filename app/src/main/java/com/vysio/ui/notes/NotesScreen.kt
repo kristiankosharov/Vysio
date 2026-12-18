@@ -86,6 +86,7 @@ fun NotesScreen(
     onOpenPhotoLab: () -> Unit,
     onOpenMeaningLab: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenAsk: () -> Unit,
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     // Cards stagger in the first time they're shown, not every time they scroll back into view.
@@ -106,7 +107,7 @@ fun NotesScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "header") { Header(notes, onOpenPhotoLab, onOpenMeaningLab, onOpenSearch, Modifier.padding(bottom = 8.dp).enterAnimation()) }
+                item(key = "header") { Header(notes, onOpenPhotoLab, onOpenMeaningLab, Modifier.padding(bottom = 8.dp).enterAnimation()) }
                 itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
                     val firstTime = remember { seen.add(note.id) }
                     NoteCard(note, { onOpenNote(note.id) }, Modifier.animateItem().enterAnimation(index + 1, enabled = firstTime))
@@ -126,12 +127,18 @@ fun NotesScreen(
             )
         }
 
-        SnapMenu(
+        PhotoActions(
             open = menuOpen,
-            onToggle = { menuOpen = !menuOpen },
             onTakePhoto = { menuOpen = false; onTakePhoto() },
             onChoosePhoto = { menuOpen = false; onChoosePhoto() },
-            modifier = Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(20.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(end = 16.dp, bottom = 100.dp),
+        )
+        NotesBottomBar(
+            addOpen = menuOpen,
+            onSearch = { menuOpen = false; onOpenSearch() },
+            onAsk = { menuOpen = false; onOpenAsk() },
+            onToggleAdd = { menuOpen = !menuOpen },
+            modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp),
         )
     }
 }
@@ -141,7 +148,6 @@ private fun Header(
     notes: List<Note>,
     onOpenPhotoLab: () -> Unit,
     onOpenMeaningLab: () -> Unit,
-    onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier) {
     val counts = notes.groupingBy { it.kind }.eachCount()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -152,7 +158,6 @@ private fun Header(
         ) {
             VysioMark(Modifier.size(44.dp))
             Text("Vysio", Modifier.weight(1f), style = MaterialTheme.typography.displaySmall.copy(brush = BrandTextBrush))
-            SearchButton(onOpenSearch)
             LabsMenu(onOpenPhotoLab, onOpenMeaningLab)
         }
         Text(
@@ -271,16 +276,6 @@ private fun LabsMenu(onOpenPhotoLab: () -> Unit, onOpenMeaningLab: () -> Unit, m
 
 /** A round gradient search button: search by words and by meaning. */
 @Composable
-private fun SearchButton(onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = CircleShape, shadowElevation = 2.dp, color = Color.Transparent) {
-        Box(
-            Modifier.size(40.dp).background(Brush.linearGradient(listOf(VysioColors.Violet, VysioColors.Sky))),
-            contentAlignment = Alignment.Center,
-        ) { Icon(VysioIcons.Search, contentDescription = "Search", tint = Color.White, modifier = Modifier.size(20.dp)) }
-    }
-}
-
-@Composable
 private fun LabIcon(icon: ImageVector, colors: List<Color>) {
     Box(
         Modifier.size(28.dp).clip(CircleShape).background(Brush.linearGradient(colors)),
@@ -288,11 +283,10 @@ private fun LabIcon(icon: ImageVector, colors: List<Color>) {
     ) { Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp)) }
 }
 
-/** A round gradient button that breathes; tapping it turns + into × and springs out two actions. */
+/** The two photo actions, springing up above the bar's + button. */
 @Composable
-private fun SnapMenu(
+private fun PhotoActions(
     open: Boolean,
-    onToggle: () -> Unit,
     onTakePhoto: () -> Unit,
     onChoosePhoto: () -> Unit,
     modifier: Modifier = Modifier,
@@ -300,43 +294,6 @@ private fun SnapMenu(
     Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         MiniAction(open, 1, "Choose a photo", VysioIcons.Gallery, listOf(VysioColors.Teal, VysioColors.Sky), onChoosePhoto)
         MiniAction(open, 0, "Take a photo", VysioIcons.Camera, listOf(VysioColors.Pink, VysioColors.Coral), onTakePhoto)
-
-        val rotation by animateFloatAsState(
-            if (open) 135f else 0f,
-            spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow),
-            label = "rotation",
-        )
-        val breath by rememberInfiniteTransition(label = "breath").animateFloat(
-            0.9f, 1.2f, infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "halo",
-        )
-        Box(contentAlignment = Alignment.Center) {
-            Box(
-                Modifier
-                    .size(64.dp)
-                    .graphicsLayer {
-                        scaleX = breath; scaleY = breath
-                        alpha = if (open) 0f else 0.35f
-                    }
-                    .clip(CircleShape)
-                    .background(BrandBrush),
-            )
-            Box(
-                Modifier
-                    .size(64.dp)
-                    .shadow(16.dp, CircleShape, ambientColor = VysioColors.Lilac, spotColor = VysioColors.Violet)
-                    .clip(CircleShape)
-                    .background(BrandBrush)
-                    .clickable(role = Role.Button, onClickLabel = if (open) "Close" else "Snap", onClick = onToggle),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    VysioIcons.Add,
-                    contentDescription = if (open) "Close" else "Snap",
-                    tint = Color.White,
-                    modifier = Modifier.size(30.dp).graphicsLayer { rotationZ = rotation },
-                )
-            }
-        }
     }
 }
 
