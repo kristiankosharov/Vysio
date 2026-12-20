@@ -1,4 +1,4 @@
-package com.vysio.ui.notes
+package com.vysio.ui.navigation
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -11,7 +11,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,30 +36,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vysio.ui.components.VysioIcons
 import com.vysio.ui.theme.VysioColors
 
-/** The bottom bar's slots, left to right. Ask is the main thing you do with notes, so it sits in the middle. */
-enum class NotesBarItem(val label: String) {
-    SEARCH("Search"),
-    ASK("Ask"),
-    ADD("Add note");
-
-    companion object {
-        val center: NotesBarItem get() = entries[entries.size / 2]
-
-        /** What the + button says: it opens the photo actions, and closes them again as ×. */
-        fun addLabel(open: Boolean): String = if (open) "Close" else ADD.label
-    }
-}
-
-/** A floating glass bar: Search, a raised breathing Ask button, and + for a new photo. */
+/** A floating glass bar: Notes, Tasks, the raised breathing Vysio button, Search, and + for a new photo. */
 @Composable
-fun NotesBottomBar(
+fun VysioBottomBar(
+    selected: Tab,
+    overdue: Int,
     addOpen: Boolean,
-    onSearch: () -> Unit,
-    onAsk: () -> Unit,
+    onSelect: (Tab) -> Unit,
     onToggleAdd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -71,36 +60,59 @@ fun NotesBottomBar(
             color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.94f),
             shadowElevation = 12.dp,
         ) {
-            Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                NotesBarItem.entries.forEach { item ->
+            Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                BarItem.entries.forEach { item ->
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         when (item) {
-                            NotesBarItem.SEARCH -> SideAction(item.label, VysioIcons.Search, onSearch)
-                            NotesBarItem.ASK -> Unit // drawn on top, raised out of the bar
-                            NotesBarItem.ADD -> AddButton(addOpen, onToggleAdd)
+                            BarItem.NOTES -> TabButton(item, VysioIcons.Notes, selected == Tab.NOTES, null) { onSelect(Tab.NOTES) }
+                            BarItem.TASKS -> TabButton(item, VysioIcons.Tasks, selected == Tab.TASKS, BarItem.badge(overdue)) { onSelect(Tab.TASKS) }
+                            BarItem.VYSIO -> Unit // drawn on top, raised out of the bar
+                            BarItem.SEARCH -> TabButton(item, VysioIcons.Search, selected == Tab.SEARCH, null) { onSelect(Tab.SEARCH) }
+                            BarItem.ADD -> AddButton(addOpen, onToggleAdd)
                         }
                     }
                 }
             }
         }
-        AskButton(onAsk, Modifier.offset(y = (-6).dp)) // its label lines up with the other two
+        VysioButton(selected == Tab.VYSIO, { onSelect(Tab.VYSIO) }, Modifier.offset(y = (-10).dp)) // its label lines up with the others
     }
 }
 
 @Composable
-private fun SideAction(label: String, icon: ImageVector, onClick: () -> Unit) {
+private fun TabButton(item: BarItem, icon: ImageVector, isSelected: Boolean, badge: String?, onClick: () -> Unit) {
+    val tint = if (isSelected) VysioColors.Violet else MaterialTheme.colorScheme.onSurfaceVariant
     Column(
-        Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 4.dp),
+        Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .semantics { selected = isSelected }
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { // same size as the + circle
-            Icon(icon, contentDescription = null, tint = VysioColors.Violet, modifier = Modifier.size(26.dp))
+            Box(
+                Modifier.size(width = 48.dp, height = 30.dp).clip(CircleShape)
+                    .background(if (isSelected) VysioColors.Violet.copy(alpha = 0.12f) else Color.Transparent),
+            )
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+            badge?.let {
+                Box(
+                    Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-2).dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.error).padding(horizontal = 5.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onError) }
+            }
         }
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            item.label,
+            style = MaterialTheme.typography.labelMedium,
+            color = tint,
+            fontWeight = if (isSelected) FontWeight.Bold else null,
+        )
     }
 }
 
-/** The + that used to float bottom-right: turns into × and springs out "Take a photo" / "Choose a photo". */
+/** The + that springs out "Take a photo" / "Choose a photo", and turns into ×. */
 @Composable
 private fun AddButton(open: Boolean, onToggle: () -> Unit) {
     val rotation by animateFloatAsState(
@@ -108,9 +120,9 @@ private fun AddButton(open: Boolean, onToggle: () -> Unit) {
         spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow),
         label = "rotation",
     )
-    val label = NotesBarItem.addLabel(open)
+    val label = BarItem.addLabel(open)
     Column(
-        Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClickLabel = label, onClick = onToggle).padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClickLabel = label, onClick = onToggle).padding(horizontal = 6.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -119,13 +131,13 @@ private fun AddButton(open: Boolean, onToggle: () -> Unit) {
         ) {
             Icon(VysioIcons.Add, contentDescription = label, tint = Color.White, modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = rotation })
         }
-        Text(NotesBarItem.ADD.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Add", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
-/** Big, raised and breathing: the first thing the eye finds. */
+/** Big, raised and breathing: the first thing the eye finds. Ask your notes, or give Vysio a goal. */
 @Composable
-private fun AskButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun VysioButton(isSelected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = listOf(VysioColors.Pink, VysioColors.Violet)
     val breath by rememberInfiniteTransition(label = "breath").animateFloat(
         0.9f, 1.2f, infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "halo",
@@ -142,10 +154,16 @@ private fun AskButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
                     .shadow(16.dp, CircleShape, ambientColor = VysioColors.Pink, spotColor = VysioColors.Violet)
                     .clip(CircleShape)
                     .background(Brush.linearGradient(colors))
-                    .clickable(role = Role.Button, onClickLabel = "Ask your notes", onClick = onClick),
+                    .semantics { selected = isSelected }
+                    .clickable(role = Role.Tab, onClickLabel = "Ask Vysio or give it a goal", onClick = onClick),
                 contentAlignment = Alignment.Center,
-            ) { Icon(VysioIcons.Ask, contentDescription = "Ask your notes", tint = Color.White, modifier = Modifier.size(28.dp)) }
+            ) { Icon(VysioIcons.Assistant, contentDescription = BarItem.VYSIO.label, tint = Color.White, modifier = Modifier.size(28.dp)) }
         }
-        Text(NotesBarItem.ASK.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            BarItem.VYSIO.label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (isSelected) VysioColors.Violet else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (isSelected) FontWeight.Bold else null,
+        )
     }
 }

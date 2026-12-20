@@ -1,5 +1,8 @@
 package com.vysio.ui.notes
 
+import android.content.Intent
+import android.provider.Settings
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -39,6 +42,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -47,7 +51,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +62,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,24 +87,21 @@ fun NotesScreen(
     onTakePhoto: () -> Unit,
     onChoosePhoto: () -> Unit,
     onOpenNote: (Long) -> Unit,
+    menuOpen: Boolean,
+    onMenuOpenChange: (Boolean) -> Unit,
+    onOpenMemory: () -> Unit,
     onOpenPhotoLab: () -> Unit,
     onOpenMeaningLab: () -> Unit,
-    onOpenSearch: () -> Unit,
-    onOpenAsk: () -> Unit,
-    onOpenTasks: () -> Unit,
-    onOpenGoals: () -> Unit,
+    onOpenSearchTest: () -> Unit,
 ) {
-    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    val more = MoreActions(onOpenMemory, onOpenPhotoLab, onOpenMeaningLab, onOpenSearchTest)
     // Cards stagger in the first time they're shown, not every time they scroll back into view.
     val seen = remember { mutableSetOf<Long>() }
 
     Box(Modifier.fillMaxSize()) {
         if (notes.isEmpty()) {
             EmptyNotes(Modifier.fillMaxSize().safeDrawingPadding())
-            HeaderActions(
-                onOpenTasks, onOpenGoals, onOpenPhotoLab, onOpenMeaningLab,
-                Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(16.dp),
-            )
+            MoreMenu(more, Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(16.dp))
         } else {
             val bars = WindowInsets.systemBars.asPaddingValues()
             LazyColumn(
@@ -112,7 +113,7 @@ fun NotesScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "header") { Header(notes, onOpenTasks, onOpenGoals, onOpenPhotoLab, onOpenMeaningLab, Modifier.padding(bottom = 8.dp).enterAnimation()) }
+                item(key = "header") { Header(notes, more, Modifier.padding(bottom = 8.dp).enterAnimation()) }
                 itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
                     val firstTime = remember { seen.add(note.id) }
                     NoteCard(note, { onOpenNote(note.id) }, Modifier.animateItem().enterAnimation(index + 1, enabled = firstTime))
@@ -128,22 +129,15 @@ fun NotesScreen(
                     .fillMaxSize()
                     .graphicsLayer { alpha = scrim }
                     .background(Color.Black.copy(alpha = 0.4f))
-                    .pointerInput(Unit) { detectTapGestures { menuOpen = false } },
+                    .pointerInput(Unit) { detectTapGestures { onMenuOpenChange(false) } },
             )
         }
 
         PhotoActions(
             open = menuOpen,
-            onTakePhoto = { menuOpen = false; onTakePhoto() },
-            onChoosePhoto = { menuOpen = false; onChoosePhoto() },
+            onTakePhoto = { onMenuOpenChange(false); onTakePhoto() },
+            onChoosePhoto = { onMenuOpenChange(false); onChoosePhoto() },
             modifier = Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(end = 16.dp, bottom = 100.dp),
-        )
-        NotesBottomBar(
-            addOpen = menuOpen,
-            onSearch = { menuOpen = false; onOpenSearch() },
-            onAsk = { menuOpen = false; onOpenAsk() },
-            onToggleAdd = { menuOpen = !menuOpen },
-            modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(horizontal = 16.dp, vertical = 12.dp),
         )
     }
 }
@@ -151,10 +145,7 @@ fun NotesScreen(
 @Composable
 private fun Header(
     notes: List<Note>,
-    onOpenTasks: () -> Unit,
-    onOpenGoals: () -> Unit,
-    onOpenPhotoLab: () -> Unit,
-    onOpenMeaningLab: () -> Unit,
+    more: MoreActions,
     modifier: Modifier = Modifier) {
     val counts = notes.groupingBy { it.kind }.eachCount()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -165,7 +156,7 @@ private fun Header(
         ) {
             VysioMark(Modifier.size(44.dp))
             Text("Vysio", Modifier.weight(1f), style = MaterialTheme.typography.displaySmall.copy(brush = BrandTextBrush))
-            HeaderActions(onOpenTasks, onOpenGoals, onOpenPhotoLab, onOpenMeaningLab)
+            MoreMenu(more)
         }
         Text(
             "${if (notes.size == 1) "1 note" else "${notes.size} notes"} · snap it, I'll read it",
@@ -246,38 +237,18 @@ private fun EmptyNotes(modifier: Modifier = Modifier) {
     }
 }
 
-/** Top right: the tasks Ask added, and the labs. */
-@Composable
-private fun HeaderActions(
-    onOpenTasks: () -> Unit,
-    onOpenGoals: () -> Unit,
-    onOpenPhotoLab: () -> Unit,
-    onOpenMeaningLab: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        HeaderIcon(VysioIcons.Goals, "Goals", listOf(VysioColors.Violet, VysioColors.Pink), onOpenGoals)
-        HeaderIcon(VysioIcons.Tasks, "Tasks", listOf(VysioColors.Teal, VysioColors.Sky), onOpenTasks)
-        LabsMenu(onOpenPhotoLab, onOpenMeaningLab)
-    }
-}
+/** What the ⋮ menu opens: things you need now and then, kept out of the main path. */
+private class MoreActions(
+    val onOpenMemory: () -> Unit,
+    val onOpenPhotoLab: () -> Unit,
+    val onOpenMeaningLab: () -> Unit,
+    val onOpenSearchTest: () -> Unit,
+)
 
+/** Top right: Memory, notification settings, and the labs. */
 @Composable
-private fun HeaderIcon(icon: ImageVector, label: String, colors: List<Color>, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(40.dp)
-            .shadow(6.dp, CircleShape)
-            .clip(CircleShape)
-            .background(Brush.linearGradient(colors))
-            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(22.dp)) }
-}
-
-/** Small "Labs" pill; it opens a menu with the photo-size lab and the meaning lab. */
-@Composable
-private fun LabsMenu(onOpenPhotoLab: () -> Unit, onOpenMeaningLab: () -> Unit, modifier: Modifier = Modifier) {
+private fun MoreMenu(actions: MoreActions, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         Surface(
@@ -285,29 +256,35 @@ private fun LabsMenu(onOpenPhotoLab: () -> Unit, onOpenMeaningLab: () -> Unit, m
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f),
             shadowElevation = 2.dp,
+            modifier = Modifier.size(40.dp),
         ) {
-            Row(
-                Modifier.padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LabIcon(VysioIcons.Science, listOf(VysioColors.Teal, VysioColors.Sky))
-                Text("Labs", style = MaterialTheme.typography.labelLarge)
-            }
+            Box(contentAlignment = Alignment.Center) { Icon(VysioIcons.More, contentDescription = "More") }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(20.dp)) {
-            DropdownMenuItem(
-                text = { Text("Photo size lab") },
-                leadingIcon = { LabIcon(VysioIcons.Science, listOf(VysioColors.Teal, VysioColors.Sky)) },
-                onClick = { open = false; onOpenPhotoLab() },
+            val close = { open = false }
+            MenuItem("Memory", VysioIcons.Memory, listOf(VysioColors.Lilac, VysioColors.Violet), close, actions.onOpenMemory)
+            MenuItem("Notifications", VysioIcons.Bell, listOf(VysioColors.Orange, VysioColors.Gold), close) {
+                context.startActivity(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                )
+            }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            Text(
+                "Labs",
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            DropdownMenuItem(
-                text = { Text("Meaning lab") },
-                leadingIcon = { LabIcon(VysioIcons.Sparkle, listOf(VysioColors.Violet, VysioColors.Pink)) },
-                onClick = { open = false; onOpenMeaningLab() },
-            )
+            MenuItem("Photo size lab", VysioIcons.Science, listOf(VysioColors.Teal, VysioColors.Sky), close, actions.onOpenPhotoLab)
+            MenuItem("Meaning lab", VysioIcons.Sparkle, listOf(VysioColors.Violet, VysioColors.Pink), close, actions.onOpenMeaningLab)
+            MenuItem("Search test", VysioIcons.Search, listOf(VysioColors.Sky, VysioColors.Violet), close, actions.onOpenSearchTest)
         }
     }
+}
+
+@Composable
+private fun MenuItem(text: String, icon: ImageVector, colors: List<Color>, close: () -> Unit, onClick: () -> Unit) {
+    DropdownMenuItem(text = { Text(text) }, leadingIcon = { LabIcon(icon, colors) }, onClick = { close(); onClick() })
 }
 
 /** A round gradient search button: search by words and by meaning. */

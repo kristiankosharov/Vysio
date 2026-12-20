@@ -65,19 +65,17 @@ import com.vysio.ui.components.pretty
 import com.vysio.ui.components.rememberAllow
 import com.vysio.ui.theme.VysioColors
 
-/** Owns the notification permission: asked on Android 13+ the first time a reminder is allowed. */
+/** [header]: the top bar's title, the Ask | Goal switch. The notification permission is asked when a reminder is allowed. */
 @Composable
 fun AssistantRoute(
-    onBack: () -> Unit,
-    onOpenTasks: () -> Unit,
+    header: @Composable () -> Unit,
     onOpenNote: (id: Long, quote: String) -> Unit,
     vm: AssistantViewModel = hiltViewModel(),
 ) {
     val state by vm.state
     AssistantScreen(
         state,
-        onBack = onBack,
-        onOpenTasks = onOpenTasks,
+        header = header,
         onOpenNote = onOpenNote,
         onSend = vm::send,
         onRetry = vm::retry,
@@ -90,8 +88,7 @@ fun AssistantRoute(
 @Composable
 fun AssistantScreen(
     state: AssistantState,
-    onBack: () -> Unit,
-    onOpenTasks: () -> Unit,
+    header: @Composable () -> Unit,
     onOpenNote: (id: Long, quote: String) -> Unit,
     onSend: (String) -> Unit,
     onRetry: () -> Unit,
@@ -115,9 +112,7 @@ fun AssistantScreen(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text("Ask", style = MaterialTheme.typography.titleLarge) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(VysioIcons.Back, contentDescription = "Back") } },
-                actions = { IconButton(onClick = onOpenTasks) { Icon(VysioIcons.Tasks, contentDescription = "Tasks") } },
+                title = header,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },

@@ -35,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -62,13 +63,12 @@ import com.vysio.ui.components.rememberAllow
 import com.vysio.ui.theme.VysioColors
 
 @Composable
-fun GoalsRoute(onBack: () -> Unit, onOpenTasks: () -> Unit, onOpenMemory: () -> Unit, vm: GoalsViewModel = hiltViewModel()) {
+fun GoalsRoute(header: @Composable () -> Unit, onOpenTasks: () -> Unit, vm: GoalsViewModel = hiltViewModel()) {
     val state by vm.state
     GoalsScreen(
         state,
-        onBack = onBack,
+        header = header,
         onOpenTasks = onOpenTasks,
-        onOpenMemory = onOpenMemory,
         onStart = vm::start,
         onStop = vm::stop,
         onAllow = rememberAllow(state.approval, vm::answer, vm::notificationsOff),
@@ -80,9 +80,8 @@ fun GoalsRoute(onBack: () -> Unit, onOpenTasks: () -> Unit, onOpenMemory: () -> 
 @Composable
 fun GoalsScreen(
     state: GoalsState,
-    onBack: () -> Unit,
+    header: @Composable () -> Unit,
     onOpenTasks: () -> Unit,
-    onOpenMemory: () -> Unit,
     onStart: (String) -> Unit,
     onStop: () -> Unit,
     onAllow: () -> Unit,
@@ -102,12 +101,7 @@ fun GoalsScreen(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text("Goals", style = MaterialTheme.typography.titleLarge) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(VysioIcons.Back, contentDescription = "Back") } },
-                actions = {
-                    IconButton(onClick = onOpenMemory) { Icon(VysioIcons.Memory, contentDescription = "Memory") }
-                    IconButton(onClick = onOpenTasks) { Icon(VysioIcons.Tasks, contentDescription = "Tasks") }
-                },
+                title = header,
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
@@ -128,7 +122,7 @@ fun GoalsScreen(
                         itemsIndexed(rows, key = { i, _ -> "step$i" }) { _, row -> TimelineRow(row, Modifier.animateItem().enterAnimation()) }
                         if (state.running) item(key = "working") { LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape)) }
                         if (state.notificationsOff) item(key = "notifications") { Amber(NOTIFICATIONS_OFF, null) }
-                        state.end?.let { end -> item(key = "end") { EndCards(end, Modifier.enterAnimation()) } }
+                        state.end?.let { end -> item(key = "end") { EndCards(end, onOpenTasks, Modifier.enterAnimation()) } }
                     }
                 }
             }
@@ -232,7 +226,7 @@ private fun Amber(text: String, reason: String?, icon: ImageVector = VysioIcons.
 
 /** "Summary" (or why it stopped), then "What really changed", from the code's record, not the model's words. */
 @Composable
-private fun EndCards(end: Step, modifier: Modifier = Modifier) {
+private fun EndCards(end: Step, onOpenTasks: () -> Unit, modifier: Modifier = Modifier) {
     val changes = when (end) {
         is Step.Answer -> end.changes
         is Step.Stopped -> end.changes
@@ -254,6 +248,9 @@ private fun EndCards(end: Step, modifier: Modifier = Modifier) {
                     if (changes.isNotEmpty()) Icon(VysioIcons.Check, contentDescription = null, tint = VysioColors.Teal, modifier = Modifier.size(18.dp))
                     Text(line, style = MaterialTheme.typography.bodyMedium)
                 }
+            }
+            if (changes.isNotEmpty()) {
+                TextButton(onClick = onOpenTasks, modifier = Modifier.align(Alignment.End)) { Text("Open Tasks") }
             }
         }
         if (end is Step.Answer) {

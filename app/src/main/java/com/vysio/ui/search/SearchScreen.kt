@@ -43,8 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
@@ -65,9 +63,7 @@ import java.time.ZoneId
 
 @Composable
 fun SearchRoute(
-    onBack: () -> Unit,
     onOpenNote: (Long) -> Unit,
-    onOpenTest: () -> Unit,
     initialQuery: String = "",
     vm: SearchViewModel = hiltViewModel(),
 ) {
@@ -76,11 +72,9 @@ fun SearchRoute(
     SearchScreen(
         state = state,
         initialQuery = initialQuery,
-        onBack = onBack,
         onQueryChange = vm::onQueryChange,
         onModeChange = vm::onModeChange,
         onOpenNote = onOpenNote,
-        onOpenTest = onOpenTest,
         onCheckModel = vm::recheckModel,
     )
 }
@@ -90,26 +84,20 @@ fun SearchRoute(
 fun SearchScreen(
     state: SearchState,
     initialQuery: String = "",
-    onBack: () -> Unit,
     onQueryChange: (String) -> Unit,
     onModeChange: (SearchMode) -> Unit,
     onOpenNote: (Long) -> Unit,
-    onOpenTest: () -> Unit,
     onCheckModel: () -> Unit,
 ) {
     // The field lives here so typing never waits on the ViewModel; the ViewModel waits 300 ms to search.
     var text by rememberSaveable { mutableStateOf(initialQuery.ifEmpty { state.query }) }
     val focus = LocalFocusManager.current
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { if (text.isEmpty()) focusRequester.requestFocus() }
 
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Search", style = MaterialTheme.typography.titleLarge) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(VysioIcons.Back, contentDescription = "Back") } },
-                actions = { TextButton(onClick = onOpenTest) { Text("Test my search") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
@@ -119,7 +107,7 @@ fun SearchScreen(
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it; onQueryChange(it) },
-                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+                    modifier = Modifier.fillMaxWidth(), // a tab: no keyboard until you tap the field
                     placeholder = { Text("When is the dentist?") },
                     leadingIcon = { Icon(VysioIcons.Search, contentDescription = null) },
                     trailingIcon = {

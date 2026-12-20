@@ -32,12 +32,12 @@ import java.io.File
 @Composable
 fun SnapRoute(
     onOpenNote: (Long) -> Unit,
+    menuOpen: Boolean,
+    onMenuOpenChange: (Boolean) -> Unit,
+    onOpenMemory: () -> Unit,
     onOpenPhotoLab: () -> Unit,
     onOpenMeaningLab: () -> Unit,
-    onOpenSearch: () -> Unit,
-    onOpenAsk: () -> Unit,
-    onOpenTasks: () -> Unit,
-    onOpenGoals: () -> Unit,
+    onOpenSearchTest: () -> Unit,
     vm: SnapViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val state by vm.state
@@ -73,12 +73,12 @@ fun SnapRoute(
                 onTakePhoto = takePhoto,
                 onChoosePhoto = choosePhoto,
                 onOpenNote = onOpenNote,
+                menuOpen = menuOpen,
+                onMenuOpenChange = onMenuOpenChange,
+                onOpenMemory = onOpenMemory,
                 onOpenPhotoLab = onOpenPhotoLab,
                 onOpenMeaningLab = onOpenMeaningLab,
-                onOpenSearch = onOpenSearch,
-                onOpenAsk = onOpenAsk,
-                onOpenTasks = onOpenTasks,
-                onOpenGoals = onOpenGoals,
+                onOpenSearchTest = onOpenSearchTest,
             )
             SnapUiState.Reading -> {
                 BackHandler(onBack = vm::close)

@@ -9,18 +9,25 @@ Built day by day during **#31DaysOfAndroidAI**.
 - **Snap or pick a photo:** take one with the camera or choose one with the system photo picker.
 - **AI reading:** Gemini (`gemini-3.5-flash-lite` through Firebase AI Logic) returns structured JSON. Fields it couldn't read are `null`, and anything it isn't sure of is listed so you can check it.
 - **Review before saving:** edit the title, date, amount, to-dos and text. Pinch to zoom into the photo. The review survives screen rotation.
-- **Notes list:** saved notes are kept in Room. Each kind (bill, invite, whiteboard, handwritten, other) has its own colour. A bottom bar holds Search, a raised **Ask** button in the middle, and **+ Add photo**. The **Goals** and **Tasks** buttons sit at the top, next to Labs.
+- **Navigation:** a floating bottom bar with four tabs, **Notes · Tasks · Vysio · Search**, and **+ Add**:
+  - The raised, breathing **Vysio** button sits in the middle.
+  - **+** works from any tab: it opens Notes with "Take a photo" / "Choose a photo".
+  - Each tab keeps its own back stack, and its screens keep their text and scroll position while another tab is open.
+  - Tapping the open tab goes back to its first screen. Back goes up within the tab, then to Notes, then closes the app.
+  - The bar shows only on each tab's first screen. It hides on deeper screens, while a photo is read or reviewed, and while the keyboard is open.
+- **Notes list:** saved notes are kept in Room. Each kind (bill, invite, whiteboard, handwritten, other) has its own colour. The **⋮** menu at the top right holds **Memory**, **Notifications** (Android's notification settings for Vysio) and **Labs** (Photo size lab, Meaning lab, Search test).
 - **Similar notes:** each note shows the notes closest in meaning, using an on-device embedding model (EmbeddingGemma through LiteRT-LM).
-- **Hybrid search:** notes are split into overlapping pieces, embedded and indexed in the background with WorkManager. Search by words, by meaning, or both fused with reciprocal rank fusion. A test screen measures Recall@5 and time per search on your own questions.
+- **Hybrid search:** notes are split into overlapping pieces, embedded and indexed in the background with WorkManager. Search by words, by meaning, or both fused with reciprocal rank fusion. A test screen (⋮ → Labs → Search test) measures Recall@5 and time per search on your own questions.
 - **Ask:** one chat for questions and actions. Gemini can call three tools:
   - `searchNotes` reads your notes by meaning (Day 18's hybrid search with the `MIN_SCORE` filter). It never asks.
   - `createTask` adds a task to your to-do list. A unique title stops the same task being added twice.
   - `setReminder` shows a notification at a date and time, through WorkManager.
 
   Tools that change something wait for **Allow** or **Don't allow** on a card above the text field. Small grey lines say what ran ("Searched notes", "Added a task"). Under each reply, the notes it read can be tapped to open the note with that piece highlighted. Gemini may use several rounds of tools in one reply, up to 5, for example a search to find the date and then the reminder. The conversation is kept, so it can ask "which Friday?" and you can answer. On Android 13 and newer, the notification permission is asked for the first time a reminder is allowed.
-- **Tasks:** the to-do list Ask and Goals fill, with checkboxes and due dates. Overdue tasks are red.
-- **Goals:** type a goal ("Plan my week from my notes", "Make sure I don't miss any bill this month") and press Start. An agent loop works through it with six tools: the three above, plus `makePlan` (shows its plan as a checklist), `listTasks` (looks at open tasks before and after adding) and `remember` (keeps a fact about you, after you allow it). You see each step live ("Searching notes for electricity bill", "Found 2 notes"); a failed step is amber, with the reason. **Stop** is always visible and cancels the run. At the end, a **Summary** card shows Gemini's words and **What really changed** shows the code's own record, so a refused change is never reported as done. The run stops by itself after 8 steps, 40,000 tokens, or the same call made 3 times, and says why. Each goal starts a new chat.
-- **Memory:** the facts Goals remembered (the newest 20), each with a delete button, and **Forget everything**. They go into the rules of the next goal.
+- **Tasks** (tab): the to-do list Ask and Goals fill, with checkboxes and due dates. Overdue tasks are red, and their count shows as a badge on the tab.
+- **Vysio** (middle tab): one screen with an **Ask | Goal** switch. A chat or a running goal carries on when you switch modes or tabs.
+- **Goal:** type a goal ("Plan my week from my notes", "Make sure I don't miss any bill this month") and press Start. An agent loop works through it with six tools: the three above, plus `makePlan` (shows its plan as a checklist), `listTasks` (looks at open tasks before and after adding) and `remember` (keeps a fact about you, after you allow it). You see each step live ("Searching notes for electricity bill", "Found 2 notes"); a failed step is amber, with the reason. **Stop** is always visible and cancels the run. At the end, a **Summary** card shows Gemini's words and **What really changed** shows the code's own record, so a refused change is never reported as done. The run stops by itself after 8 steps, 40,000 tokens, or the same call made 3 times, and says why. Each goal starts a new chat. **Open Tasks** under the changes jumps to the Tasks tab.
+- **Memory** (⋮ menu): the facts Goals remembered (the newest 20), each with a delete button, and **Forget everything**. They go into the rules of the next goal.
 - **Meaning lab:** scores sentence pairs to pick the "similar" limit.
 - **Photo size lab:** reads one photo at 384, 1024 and 2048 px and compares image tokens, file size, time and the answers Gemini gives.
 - **Design:** colourful Material 3 design with an animated logo, a drifting gradient background and animated transitions. Supports light, dark and themed icons.
@@ -91,14 +98,15 @@ app/src/main/java/com/vysio/
 ├─ di/              Hilt modules
 ├─ core/image/      shared ImageDecoder helper
 └─ ui/
-   ├─ VysioRoot.kt  top-level navigation
+   ├─ VysioRoot.kt  tabs, back stacks per tab, the bottom bar
+   ├─ navigation/   Tab, TabStacks (back stacks, saved as strings), BarItem, the bottom bar
    ├─ snap/         SnapViewModel, AppState, SnapRoute
-   ├─ notes/        notes list + bottom bar (Search, Ask, Add photo)
-   ├─ assistant/    Ask chat: approval card, tool lines, sources, permission
+   ├─ notes/        notes list, photo actions, ⋮ menu (Memory, Notifications, Labs)
+   ├─ assistant/    Vysio tab (Ask | Goal switch), Ask chat: tool lines, sources, permission
    ├─ tasks/        Tasks screen
    ├─ goals/        Goals screen: plan, live timeline, Stop, summary and real changes
    ├─ memory/       Memory screen
-   ├─ search/       search screen and search test screen
+   ├─ search/       Search tab and search test screen
    ├─ detail/       note detail, similar notes, quote highlight
    ├─ meaning/      meaning lab
    ├─ review/       review & edit screen
@@ -133,7 +141,7 @@ app/src/main/java/com/vysio/
 The unit tests cover:
 - **data:** the Gemini JSON parsers and schemas, the Room mapping, every repository (including how each error is mapped), chunking and vector bytes, the embedder provider, the Gemini clients, the photo-size experiment, and photo storage and decoding.
 - **domain:** the draft save rules, ranking and fusion, the search and Ask use cases, the grounding checks, each tool (bad dates, past times, duplicates, missing arguments), `ToolRunner` (approval, refusals, unknown tools, hidden crash details), `ApprovalGate`, the tool loop (several rounds, the round limit, failures, a kept conversation), and the agent: a scripted brain checks real changes, a refused change that the model calls done, getting stuck, the step and token limits, losing the connection halfway, and the new tools.
-- **ui:** every ViewModel, using fakes and AppState's `transformTest`, plus the formatting, text and bottom-bar helpers.
+- **ui:** every ViewModel, using fakes and AppState's `transformTest`, plus the formatting and text helpers, the tab back stacks (open, switch, back, save and restore) and the bottom bar's slots and badge.
 
 Android, Firebase and image types are replaced with MockK.
 

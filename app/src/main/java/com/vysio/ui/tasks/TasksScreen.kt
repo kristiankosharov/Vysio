@@ -37,14 +37,14 @@ import com.vysio.ui.components.enterAnimation
 import com.vysio.ui.theme.VysioColors
 
 @Composable
-fun TasksRoute(onBack: () -> Unit, vm: TasksViewModel = hiltViewModel()) {
+fun TasksRoute(vm: TasksViewModel = hiltViewModel()) {
     val state by vm.state
-    TasksScreen(state, onBack = onBack, onDone = vm::setDone)
+    TasksScreen(state, onDone = vm::setDone)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TasksScreen(state: TasksState, onBack: () -> Unit, onDone: (id: Long, done: Boolean) -> Unit) {
+fun TasksScreen(state: TasksState, onDone: (id: Long, done: Boolean) -> Unit) {
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -57,7 +57,6 @@ fun TasksScreen(state: TasksState, onBack: () -> Unit, onDone: (id: Long, done: 
                         }
                     }
                 },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(VysioIcons.Back, contentDescription = "Back") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
@@ -117,7 +116,7 @@ private fun NoTasks(modifier: Modifier = Modifier) {
         Icon(VysioIcons.Tasks, contentDescription = null, tint = VysioColors.Teal, modifier = Modifier.size(40.dp))
         Text("No tasks yet", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Ask the assistant to add one, like \"Add a task to call the plumber\".",
+            "Ask Vysio to add one, like \"Add a task to call the plumber\", or give it a goal.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

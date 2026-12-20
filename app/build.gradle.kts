@@ -116,7 +116,7 @@ kover {
                     "com.vysio.ui.*.*ScreenKt*",
                     "com.vysio.ui.*.*RouteKt*",
                     "com.vysio.ui.VysioRootKt*",
-                    "com.vysio.ui.notes.NotesBottomBarKt*", // the bar's drawing; its slots (NotesBarItem) are tested
+                    "com.vysio.ui.navigation.VysioBottomBarKt*", // the bar's drawing; its slots (BarItem) and TabStacks are tested
                     "com.vysio.ui.Destination*",
                     // Android entry points and Hilt wiring.
                     "com.vysio.MainActivity*",
