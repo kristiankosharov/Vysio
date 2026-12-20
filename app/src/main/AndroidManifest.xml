@@ -4,6 +4,8 @@
 
     <!-- Photos go to Gemini through Firebase AI Logic. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Reminders the assistant sets (Day 19). Asked for on Android 13+ the first time one is allowed. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".VysioApp"

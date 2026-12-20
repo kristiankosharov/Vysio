@@ -36,6 +36,7 @@ fun SnapRoute(
     onOpenMeaningLab: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenAsk: () -> Unit,
+    onOpenTasks: () -> Unit,
     vm: SnapViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val state by vm.state
@@ -75,6 +76,7 @@ fun SnapRoute(
                 onOpenMeaningLab = onOpenMeaningLab,
                 onOpenSearch = onOpenSearch,
                 onOpenAsk = onOpenAsk,
+                onOpenTasks = onOpenTasks,
             )
             SnapUiState.Reading -> {
                 BackHandler(onBack = vm::close)

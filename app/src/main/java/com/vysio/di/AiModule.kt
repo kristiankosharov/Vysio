@@ -6,6 +6,8 @@ import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.Tool
+import com.vysio.data.ai.ToolChatStarter
 import com.vysio.data.ai.answerSchema
 import com.vysio.data.ai.noteSchema
 import com.vysio.data.ai.notesAnswerInstruction
@@ -54,4 +56,17 @@ object AiModule {
                     responseSchema = answerSchema
                 },
             )
+
+    /** A fresh chat for each message: the time in its rules is always now. */
+    @Provides
+    fun toolChatStarter(): ToolChatStarter = ToolChatStarter { tools, instruction ->
+        Firebase.ai(backend = GenerativeBackend.googleAI())
+            .generativeModel(
+                modelName = "gemini-3.5-flash-lite",
+                generationConfig = generationConfig { temperature = 0f },
+                tools = listOf(Tool.functionDeclarations(tools)),
+                systemInstruction = content { text(instruction) },
+            )
+            .startChat()
+    }
 }

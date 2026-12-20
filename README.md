@@ -1,6 +1,6 @@
 # Vysio
 
-**Point. Snap. Done.** Vysio turns a photo of a bill, an invite, a whiteboard or a handwritten page into a tidy note. Gemini reads the photo and suggests a title, the text, a date, an amount and a to-do list. You check and edit the result, then save it. Later you can search your notes by meaning, or ask them questions and get answers that quote the notes they came from.
+**Point. Snap. Done.** Vysio turns a photo of a bill, an invite, a whiteboard or a handwritten page into a tidy note. Gemini reads the photo and suggests a title, the text, a date, an amount and a to-do list. You check and edit the result, then save it. Later you can search your notes by meaning, or ask Vysio about them. It answers from your notes, and it can add tasks and set reminders once you allow it.
 
 Built day by day during **#31DaysOfAndroidAI**.
 
@@ -9,18 +9,21 @@ Built day by day during **#31DaysOfAndroidAI**.
 - **Snap or pick a photo:** take one with the camera or choose one with the system photo picker.
 - **AI reading:** Gemini (`gemini-3.5-flash-lite` through Firebase AI Logic) returns structured JSON. Fields it couldn't read are `null`, and anything it isn't sure of is listed so you can check it.
 - **Review before saving:** edit the title, date, amount, to-dos and text. Pinch to zoom into the photo. The review survives screen rotation.
-- **Notes list:** saved notes are kept in Room. Each kind (bill, invite, whiteboard, handwritten, other) has its own colour. A bottom bar holds Search, a raised **Ask** button in the middle, and **+ Add photo**.
+- **Notes list:** saved notes are kept in Room. Each kind (bill, invite, whiteboard, handwritten, other) has its own colour. A bottom bar holds Search, a raised **Ask** button in the middle, and **+ Add photo**. The **Tasks** button sits at the top, next to Labs.
 - **Similar notes:** each note shows the notes closest in meaning, using an on-device embedding model (EmbeddingGemma through LiteRT-LM).
 - **Hybrid search:** notes are split into overlapping pieces, embedded and indexed in the background with WorkManager. Search by words, by meaning, or both fused with reciprocal rank fusion. A test screen measures Recall@5 and time per search on your own questions.
-- **Ask your notes:** Gemini answers questions from your notes only. Each answer lists the notes it used and the exact words quoted from them. Tap a quote to open the note with those words highlighted. If the notes don't hold the answer, Vysio says so and offers a search instead. Three checks keep answers grounded:
-  1. Only pieces that are close enough in meaning (`MIN_SCORE`), or that contain two of the question's words, are sent to Gemini.
-  2. The prompt says to use only the sources and to answer `found: false` otherwise.
-  3. Every quote must really be in its source, or the answer is dropped.
+- **Ask:** one chat for questions and actions. Gemini can call three tools:
+  - `searchNotes` reads your notes by meaning (Day 18's hybrid search with the `MIN_SCORE` filter). It never asks.
+  - `createTask` adds a task to your to-do list. A unique title stops the same task being added twice.
+  - `setReminder` shows a notification at a date and time, through WorkManager.
+
+  Tools that change something wait for **Allow** or **Don't allow** on a card above the text field. Small grey lines say what ran ("Searched notes", "Added a task"). Under each reply, the notes it read can be tapped to open the note with that piece highlighted. Gemini may use several rounds of tools in one reply, up to 5, for example a search to find the date and then the reminder. The conversation is kept, so it can ask "which Friday?" and you can answer. On Android 13 and newer, the notification permission is asked for the first time a reminder is allowed.
+- **Tasks:** the to-do list Ask fills, with checkboxes and due dates. Overdue tasks are red.
 - **Meaning lab:** scores sentence pairs to pick the "similar" limit.
 - **Photo size lab:** reads one photo at 384, 1024 and 2048 px and compares image tokens, file size, time and the answers Gemini gives.
 - **Design:** colourful Material 3 design with an animated logo, a drifting gradient background and animated transitions. Supports light, dark and themed icons.
 
-> Photos are sent to Gemini to be read. The app keeps its own small copy of each saved photo. Ask sends Gemini only the few pieces of notes that match the question, and says how many were sent. Embeddings and search run on the phone.
+> Photos are sent to Gemini to be read. The app keeps its own small copy of each saved photo. Ask sends Gemini only the pieces of notes its searches find, and says how many were sent. Nothing is added or scheduled until you tap Allow. Embeddings and search run on the phone.
 
 ## Tech stack
 
@@ -31,8 +34,9 @@ Built day by day during **#31DaysOfAndroidAI**.
 | UI state | [Jetpack AppState](https://developer.android.com/topic/libraries/architecture/appstate) `transform` (Compose `State`, no `StateFlow`) |
 | AI | Firebase AI Logic (Gemini), Firebase App Check |
 | On-device AI | LiteRT-LM with EmbeddingGemma (embeddings) |
-| Storage | Room (`notes.db` for notes, a separate `index.db` for the search index, which can be rebuilt) |
-| Background work | WorkManager (indexing) |
+| Storage | Room (`notes.db` for notes, `tasks.db` for tasks, and a separate `index.db` for the search index, which can be rebuilt) |
+| Background work | WorkManager (indexing and reminders) |
+| Tool calls | Gemini function calling, arguments and results as `kotlinx.serialization` JSON |
 | DI | Hilt (KSP) |
 | Async | Kotlin Coroutines and Flow |
 | Tests | JUnit 4, kotlinx-coroutines-test, AppState `transform-testing` |
@@ -48,8 +52,8 @@ The code is split into three layers. Each layer depends only on the one below it
 
 | Layer | What it holds | Rules |
 |---|---|---|
-| **data** | Repository interfaces and their implementations, plain-Kotlin models (`Note`, `PhotoReading`, `EmbeddingOutcome`, `AnswerReply`, …), Room, the Gemini clients, the embedder, the index worker, photo storage | Only this layer knows about Room, Firebase, LiteRT-LM, WorkManager and files. Their exceptions become values here (`PhotoError`, `AnswerError`, `EmbeddingOutcome.Failed`). |
-| **domain** | Use cases (`ReadPhoto`, `SaveNote`, `SearchNotes`, `AskNotes`, `FindSimilarNotes`, `RunSearchTest`, …) and the rules: draft saving, ranking and fusion, the grounding checks (`buildPrompt`, `checkAnswer`, `findQuote`) | Plain Kotlin, with no Android, Room or Firebase types. Depends on the data interfaces. |
+| **data** | Repository interfaces and their implementations, plain-Kotlin models (`Note`, `Task`, `PhotoReading`, `EmbeddingOutcome`, `ToolSpec`, `ModelTurn`, …), Room, the Gemini clients and tool chat, the embedder, the index and reminder workers, photo storage | Only this layer knows about Room, Firebase, LiteRT-LM, WorkManager and files. Their exceptions become values here (`PhotoError`, `AnswerError`, `EmbeddingOutcome.Failed`). |
+| **domain** | Use cases (`ReadPhoto`, `SaveNote`, `SearchNotes`, `AskNotes`, `AskAssistant`, `ManageTasks`, …), the tools (`SearchNotesTool`, `CreateTaskTool`, `SetReminderTool`), `ToolRunner` and `ApprovalGate`, and the rules: draft saving, ranking and fusion, the grounding checks | Plain Kotlin, with no Android, Room or Firebase types. Depends on the data interfaces. |
 | **ui** | Hilt ViewModels, Compose screens and reusable components | ViewModels call use cases only. Screens draw state and send events back. |
 
 **How data flows**
@@ -58,25 +62,27 @@ The code is split into three layers. Each layer depends only on the one below it
 2. **Read:** the ViewModel calls `ReadPhotoUseCase`. `PhotoRepositoryImpl` loads and scales the photo, asks Gemini, parses the JSON and returns a `PhotoReading`.
 3. **Show:** the ViewModel exposes one `State<AppState>`, built with AppState's `transform`. It combines the current snap step (`Idle`, `Reading`, `Review`, `Unreadable` or `Error`) with the Room notes Flow. Compose reads it directly.
 4. **Save:** `SaveNoteUseCase` applies the review edits and inserts the note through `NoteRepository`. The list updates on its own, because Room's Flow emits again. Saving also schedules indexing (`IndexWorker`), which chunks and embeds the new note into `index.db`.
-5. **Ask:** `AskNotesUseCase` searches the index, keeps the close pieces, numbers them, and sends them to Gemini with the question. It reports its stage ("Searching…", "Reading N notes…") through a callback. Before the answer reaches the screen, each quote is checked against its source.
+5. **Ask:** `AskAssistantUseCase` sends the message to a Gemini chat that knows the tools. When Gemini asks for tools, every call goes through `ToolRunner`. It checks the tool exists, waits on `ApprovalGate` for tools that change something, and turns every problem into a plain error message for Gemini. All results of one round go back in one message, and this repeats until Gemini answers (at most 5 rounds).
 
-**Dependency injection:** Hilt binds each repository interface to its implementation (`RepositoryModule`). It also provides the Room databases (`DatabaseModule`, `IndexModule`), the two Gemini models (`AiModule`: photo reader and notes answerer, each created lazily on first use), the embedder (`EmbeddingModule`) and coroutine dispatchers (`DispatchersModule`).
+**Dependency injection:** Hilt binds each repository interface to its implementation (`RepositoryModule`). It also provides the Room databases (`DatabaseModule`, `IndexModule`), the Gemini models (`AiModule`: photo reader, notes answerer, and the tool chat), the tools and the clock (`ToolsModule`), the embedder (`EmbeddingModule`) and coroutine dispatchers (`DispatchersModule`).
 
 ### Project structure
 
 ```
 app/src/main/java/com/vysio/
 ├─ data/
-│  ├─ model/        Note, PhotoReading, EmbeddingOutcome, Probe, ModelAnswer, …
-│  ├─ repository/   Note, Photo, Embedding, NoteIndex, Probe, Answer, Experiment (+ Impl)
-│  ├─ local/        Room: notes + probes (NotesDb), chunks (IndexDb), migrations
+│  ├─ model/        Note, Task, PhotoReading, EmbeddingOutcome, Probe, ModelAnswer, Tools, …
+│  ├─ repository/   Note, Photo, Embedding, NoteIndex, Probe, Answer, Task, Assistant, Experiment (+ Impl)
+│  ├─ local/        Room: notes + probes (NotesDb), chunks (IndexDb), tasks (TasksDb), migrations
 │  ├─ mapper/       NoteEntity ↔ Note
 │  ├─ ai/           Gemini prompts + schemas, JSON parsers, photo reader, notes answerer
 │  ├─ embedding/    LiteRT-LM embedder, model file provider, vector maths
 │  ├─ index/        chunking, vector bytes, IndexWorker, scheduler
+│  ├─ reminder/     ReminderScheduler, ReminderWorker (the notification)
 │  └─ photo/        PhotoStorage (load, scale, save, delete)
 ├─ domain/
-│  ├─ model/        NoteDraft, search, similarity and Ask models
+│  ├─ model/        NoteDraft, search, similarity, Ask and assistant models
+│  ├─ tools/        VysioTool, the three tools, ToolRunner, ApprovalGate
 │  └─ usecase/      one class per action, plus Ranking and Grounding rules
 ├─ di/              Hilt modules
 ├─ core/image/      shared ImageDecoder helper
@@ -84,7 +90,8 @@ app/src/main/java/com/vysio/
    ├─ VysioRoot.kt  top-level navigation
    ├─ snap/         SnapViewModel, AppState, SnapRoute
    ├─ notes/        notes list + bottom bar (Search, Ask, Add photo)
-   ├─ ask/          Ask screen and ViewModel
+   ├─ assistant/    Ask chat: approval card, tool lines, sources, permission
+   ├─ tasks/        Tasks screen
    ├─ search/       search screen and search test screen
    ├─ detail/       note detail, similar notes, quote highlight
    ├─ meaning/      meaning lab
@@ -103,7 +110,8 @@ app/src/main/java/com/vysio/
    ```bash
    adb push embeddinggemma-2-text-270m.litertlm /sdcard/Android/data/com.vysio/files/
    ```
-5. **Run:**
+5. **Notifications:** reminders need the notification permission. The app asks for it on Android 13 and newer the first time you allow a reminder.
+6. **Run:**
    ```bash
    ./gradlew installDebug
    ```
@@ -118,7 +126,7 @@ app/src/main/java/com/vysio/
 
 The unit tests cover:
 - **data:** the Gemini JSON parsers and schemas, the Room mapping, every repository (including how each error is mapped), chunking and vector bytes, the embedder provider, the Gemini clients, the photo-size experiment, and photo storage and decoding.
-- **domain:** the draft save rules, ranking and fusion, the search and Ask use cases, and the grounding checks (quote matching, prompt layout, refusals).
+- **domain:** the draft save rules, ranking and fusion, the search and Ask use cases, the grounding checks, each tool (bad dates, past times, duplicates, missing arguments), `ToolRunner` (approval, refusals, unknown tools, hidden crash details), `ApprovalGate`, and the tool loop (several rounds, the round limit, failures, a kept conversation).
 - **ui:** every ViewModel, using fakes and AppState's `transformTest`, plus the formatting, text and bottom-bar helpers.
 
 Android, Firebase and image types are replaced with MockK.

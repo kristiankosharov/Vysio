@@ -76,6 +76,9 @@ dependencies {
     // WorkManager: builds the search index in the background, even after the app closes (Day 17).
     implementation(libs.androidx.work.runtime.ktx)
 
+    // Tool calls (Day 19): the model's arguments and our results are JSON objects.
+    implementation(libs.kotlinx.serialization.json)
+
     // Room: the one notes table every later day reads from.
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
@@ -122,10 +125,13 @@ kover {
                     // Room's database class and builder: covered by Room itself, needs a device.
                     "com.vysio.data.local.NotesDb*",
                     "com.vysio.data.local.IndexDb*",
+                    "com.vysio.data.local.TasksDb*",
                     "com.vysio.data.local.MigrationsKt*",
                     // WorkManager needs a device: the worker and the scheduler only hand work over.
                     "com.vysio.data.index.IndexWorker*",
                     "com.vysio.data.index.WorkManagerIndexScheduler*",
+                    "com.vysio.data.reminder.ReminderWorker*",
+                    "com.vysio.data.reminder.WorkManagerReminderScheduler*",
                     // LiteRT-LM's native engine and a real model file: needs a device.
                     "com.vysio.data.embedding.LiteRtEmbedder*",
                     // Generated code: Hilt, Dagger, Room, BuildConfig.

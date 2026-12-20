@@ -87,6 +87,7 @@ fun NotesScreen(
     onOpenMeaningLab: () -> Unit,
     onOpenSearch: () -> Unit,
     onOpenAsk: () -> Unit,
+    onOpenTasks: () -> Unit,
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     // Cards stagger in the first time they're shown, not every time they scroll back into view.
@@ -95,7 +96,10 @@ fun NotesScreen(
     Box(Modifier.fillMaxSize()) {
         if (notes.isEmpty()) {
             EmptyNotes(Modifier.fillMaxSize().safeDrawingPadding())
-            LabsMenu(onOpenPhotoLab, onOpenMeaningLab, Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(16.dp))
+            HeaderActions(
+                onOpenTasks, onOpenPhotoLab, onOpenMeaningLab,
+                Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(16.dp),
+            )
         } else {
             val bars = WindowInsets.systemBars.asPaddingValues()
             LazyColumn(
@@ -107,7 +111,7 @@ fun NotesScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item(key = "header") { Header(notes, onOpenPhotoLab, onOpenMeaningLab, Modifier.padding(bottom = 8.dp).enterAnimation()) }
+                item(key = "header") { Header(notes, onOpenTasks, onOpenPhotoLab, onOpenMeaningLab, Modifier.padding(bottom = 8.dp).enterAnimation()) }
                 itemsIndexed(notes, key = { _, note -> note.id }) { index, note ->
                     val firstTime = remember { seen.add(note.id) }
                     NoteCard(note, { onOpenNote(note.id) }, Modifier.animateItem().enterAnimation(index + 1, enabled = firstTime))
@@ -146,6 +150,7 @@ fun NotesScreen(
 @Composable
 private fun Header(
     notes: List<Note>,
+    onOpenTasks: () -> Unit,
     onOpenPhotoLab: () -> Unit,
     onOpenMeaningLab: () -> Unit,
     modifier: Modifier = Modifier) {
@@ -158,7 +163,7 @@ private fun Header(
         ) {
             VysioMark(Modifier.size(44.dp))
             Text("Vysio", Modifier.weight(1f), style = MaterialTheme.typography.displaySmall.copy(brush = BrandTextBrush))
-            LabsMenu(onOpenPhotoLab, onOpenMeaningLab)
+            HeaderActions(onOpenTasks, onOpenPhotoLab, onOpenMeaningLab)
         }
         Text(
             "${if (notes.size == 1) "1 note" else "${notes.size} notes"} · snap it, I'll read it",
@@ -237,6 +242,33 @@ private fun EmptyNotes(modifier: Modifier = Modifier) {
             listOf(NoteKind.BILL, NoteKind.INVITE, NoteKind.WHITEBOARD).forEach { KindChip(it) }
         }
     }
+}
+
+/** Top right: the tasks Ask added, and the labs. */
+@Composable
+private fun HeaderActions(
+    onOpenTasks: () -> Unit,
+    onOpenPhotoLab: () -> Unit,
+    onOpenMeaningLab: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        HeaderIcon(VysioIcons.Tasks, "Tasks", listOf(VysioColors.Teal, VysioColors.Sky), onOpenTasks)
+        LabsMenu(onOpenPhotoLab, onOpenMeaningLab)
+    }
+}
+
+@Composable
+private fun HeaderIcon(icon: ImageVector, label: String, colors: List<Color>, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(40.dp)
+            .shadow(6.dp, CircleShape)
+            .clip(CircleShape)
+            .background(Brush.linearGradient(colors))
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(22.dp)) }
 }
 
 /** Small "Labs" pill; it opens a menu with the photo-size lab and the meaning lab. */
