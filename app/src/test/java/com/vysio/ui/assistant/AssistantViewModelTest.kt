@@ -15,6 +15,7 @@ import com.vysio.domain.tools.SetReminderTool
 import com.vysio.domain.tools.ToolRunner
 import com.vysio.domain.usecase.AskAssistantUseCase
 import com.vysio.testing.FakeReminderScheduler
+import com.vysio.ui.components.Approval
 import com.vysio.testing.FakeTaskRepository
 import com.vysio.testing.args
 import com.vysio.testing.fixedClock
@@ -49,6 +50,7 @@ class AssistantViewModelTest {
                     ModelTurn.Text(if ("error" in results.single().response) "OK, I didn't." else "Done.")
             }
         }
+        override fun openBrain(tools: List<ToolSpec>, extraRules: String) = error("Ask doesn't use the agent")
     }
 
     private val assistant = FakeAssistant()

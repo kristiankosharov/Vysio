@@ -4,6 +4,7 @@ import com.vysio.data.local.TaskDao
 import com.vysio.data.local.TaskEntity
 import com.vysio.data.model.Task
 import com.vysio.data.reminder.ReminderScheduler
+import com.vysio.data.repository.MemoryRepository
 import com.vysio.data.repository.TaskRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,7 @@ class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
         return true
     }
     override fun observeAll(): Flow<List<Task>> = saved
+    override suspend fun open(): List<Task> = saved.value.filter { !it.done }.sortedWith(compareBy(nullsLast()) { it.due })
     override suspend fun setDone(id: Long, done: Boolean) {
         saved.value = saved.value.map { if (it.id == id) it.copy(done = done) else it }
     }
@@ -43,9 +45,20 @@ class FakeTaskDao : TaskDao {
         return id
     }
     override fun all(): Flow<List<TaskEntity>> = rows
+    override suspend fun open(): List<TaskEntity> = rows.value.filter { !it.done }.sortedWith(compareBy(nullsLast()) { it.due })
     override suspend fun setDone(id: Long, done: Boolean) {
         rows.value = rows.value.map { if (it.id == id) it.copy(done = done) else it }
     }
+}
+
+/** Like the SharedPreferences store: the newest [MemoryRepository.MAX_FACTS] facts, newest last. */
+class FakeMemory(vararg facts: String) : MemoryRepository {
+    val saved = MutableStateFlow(facts.toList())
+    override fun facts() = saved.value
+    override fun observe(): Flow<List<String>> = saved
+    override fun add(fact: String) { saved.value = (saved.value - fact + fact).takeLast(MemoryRepository.MAX_FACTS) }
+    override fun forget(fact: String) { saved.value = saved.value - fact }
+    override fun forgetAll() { saved.value = emptyList() }
 }
 
 class FakeReminderScheduler : ReminderScheduler {

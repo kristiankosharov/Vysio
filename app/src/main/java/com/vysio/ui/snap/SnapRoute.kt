@@ -37,6 +37,7 @@ fun SnapRoute(
     onOpenSearch: () -> Unit,
     onOpenAsk: () -> Unit,
     onOpenTasks: () -> Unit,
+    onOpenGoals: () -> Unit,
     vm: SnapViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val state by vm.state
@@ -77,6 +78,7 @@ fun SnapRoute(
                 onOpenSearch = onOpenSearch,
                 onOpenAsk = onOpenAsk,
                 onOpenTasks = onOpenTasks,
+                onOpenGoals = onOpenGoals,
             )
             SnapUiState.Reading -> {
                 BackHandler(onBack = vm::close)

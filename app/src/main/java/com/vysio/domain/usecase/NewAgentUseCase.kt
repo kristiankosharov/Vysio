@@ -1,0 +1,32 @@
+package com.vysio.domain.usecase
+
+import com.vysio.data.repository.AssistantRepository
+import com.vysio.data.repository.MemoryRepository
+import com.vysio.domain.agent.Agent
+import com.vysio.domain.agent.agentRules
+import com.vysio.domain.tools.ApprovalGate
+import com.vysio.domain.tools.CreateTaskTool
+import com.vysio.domain.tools.ListTasksTool
+import com.vysio.domain.tools.MakePlanTool
+import com.vysio.domain.tools.RememberTool
+import com.vysio.domain.tools.SearchNotesTool
+import com.vysio.domain.tools.SetReminderTool
+import com.vysio.domain.tools.ToolRunner
+import javax.inject.Inject
+
+/** A new chat and a new Agent for every goal, so one goal can't confuse the next. */
+class NewAgentUseCase @Inject constructor(
+    private val assistant: AssistantRepository,
+    private val memory: MemoryRepository,
+    private val search: SearchNotesTool,
+    private val listTasks: ListTasksTool,
+    private val createTask: CreateTaskTool,
+    private val setReminder: SetReminderTool,
+    private val remember: RememberTool,
+) {
+    operator fun invoke(gate: ApprovalGate, onPlan: (List<String>) -> Unit, maxSteps: Int = 8): Agent {
+        val tools = listOf(MakePlanTool(onPlan), search, listTasks, createTask, setReminder, remember)
+        val brain = assistant.openBrain(tools.map { it.declaration }, agentRules(memory.facts()))
+        return Agent(brain, ToolRunner(tools) { tool, text -> gate.ask(text, tool) }, maxSteps)
+    }
+}

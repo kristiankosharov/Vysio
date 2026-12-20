@@ -8,21 +8,26 @@ import com.google.firebase.ai.type.FunctionResponsePart
 import com.google.firebase.ai.type.GenerateContentResponse
 import com.vysio.data.ai.ToolChatStarter
 import com.vysio.data.model.AnswerError
+import com.vysio.data.model.BrainError
+import com.vysio.data.model.BrainMessage
 import com.vysio.data.model.ModelTurn
 import com.vysio.data.model.ToolCall
 import com.vysio.data.model.ToolParam
 import com.vysio.data.model.ToolResult
 import com.vysio.data.model.ToolSpec
+import com.vysio.data.model.Turn
 import com.vysio.testing.fixedClock
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
@@ -75,6 +80,35 @@ class AssistantRepositoryImplTest {
         val parts = sent.captured.parts.map { it as FunctionResponsePart }
         assertEquals(listOf("c1", "c2"), parts.map { it.id })
         assertEquals(listOf(a, b), parts.map { it.response })
+    }
+
+    @Test fun theBrainSendsTheGoalThenTheResultsAndCountsTokens() = runTest {
+        val args = mapOf("title" to JsonPrimitive("Pay rent"))
+        val call = response(null, listOf(FunctionCallPart("createTask", args, "c1")))
+        every { call.usageMetadata } returns mockk { every { totalTokenCount } returns 120 }
+        val done = response("Added it.")
+        every { done.usageMetadata } returns null
+        coEvery { chat.sendMessage("Plan my week") } returns call
+        val sent = slot<Content>()
+        coEvery { chat.sendMessage(capture(sent)) } returns done
+        val brain = repo.openBrain(specs, extraRules = "- Plan first.")
+        assertTrue(instruction.endsWith("- Plan first."))
+
+        assertEquals(Turn(null, listOf(ToolCall("createTask", args, "c1")), 120), brain.send(BrainMessage.Goal("Plan my week")))
+        val result = buildJsonObject { put("status", "created") }
+        assertEquals(Turn("Added it.", emptyList(), 0), brain.send(BrainMessage.Results(listOf(ToolResult("createTask", result, "c1")))))
+        assertEquals(result, (sent.captured.parts.single() as FunctionResponsePart).response)
+    }
+
+    @Test fun theBrainThrowsABrainErrorWithNoFirebaseInIt() = runTest {
+        coEvery { chat.sendMessage(any<String>()) } throws IOException("no network")
+        val e = assertThrows(BrainError::class.java) { runBlocking { repo.openBrain(specs, "").send(BrainMessage.Goal("hi")) } }
+        assertEquals(AnswerError.OFFLINE, e.error)
+    }
+
+    @Test fun aListParameterIsDeclared() {
+        repo.openBrain(listOf(ToolSpec("makePlan", "Plan", listOf(ToolParam("steps", "2 to 5", list = true)))), "")
+        assertEquals(1, declarations.size)
     }
 
     @Test fun aLostConnectionIsATurnThatFailed() = runTest {

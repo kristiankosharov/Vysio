@@ -8,5 +8,7 @@ interface TaskRepository {
     /** True if the task was added, false if one with this title is already there. */
     suspend fun add(title: String, due: LocalDate?): Boolean
     fun observeAll(): Flow<List<Task>>
+    /** Not done yet, soonest first. */
+    suspend fun open(): List<Task>
     suspend fun setDone(id: Long, done: Boolean)
 }

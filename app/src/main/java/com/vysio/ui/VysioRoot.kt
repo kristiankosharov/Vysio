@@ -16,7 +16,9 @@ import com.vysio.ui.assistant.AssistantRoute
 import com.vysio.ui.components.AuroraBackground
 import com.vysio.ui.detail.NoteDetailRoute
 import com.vysio.ui.experiment.ExperimentRoute
+import com.vysio.ui.goals.GoalsRoute
 import com.vysio.ui.meaning.MeaningLabRoute
+import com.vysio.ui.memory.MemoryRoute
 import com.vysio.ui.search.SearchRoute
 import com.vysio.ui.search.SearchTestRoute
 import com.vysio.ui.snap.SnapRoute
@@ -34,6 +36,8 @@ private sealed interface Destination {
     /** Ask your notes, or ask Vysio to do something: the middle button. */
     data object Ask : Destination
     data object Tasks : Destination
+    data object Goals : Destination
+    data object Memory : Destination
     /** [quote]: words to highlight, when opened from an answer's citation. */
     data class NoteDetail(val id: Long, val quote: String? = null) : Destination
 }
@@ -49,6 +53,8 @@ private fun Destination.route(): String = when (this) {
     Destination.SearchTest -> "search-test"
     Destination.Ask -> "ask"
     Destination.Tasks -> "tasks"
+    Destination.Goals -> "goals"
+    Destination.Memory -> "memory"
     is Destination.NoteDetail -> "note/$id" + (quote?.let { "?" + it.encoded() } ?: "")
 }
 
@@ -59,6 +65,8 @@ private fun destination(route: String): Destination = when {
     route == "search-test" -> Destination.SearchTest
     route == "ask" -> Destination.Ask
     route == "tasks" -> Destination.Tasks
+    route == "goals" -> Destination.Goals
+    route == "memory" -> Destination.Memory
     route.startsWith("note/") -> {
         val (id, quote) = route.removePrefix("note/").split("?", limit = 2).let { it[0] to it.getOrNull(1)?.decoded() }
         id.toLongOrNull()?.let { Destination.NoteDetail(it, quote) } ?: Destination.Notes
@@ -95,6 +103,7 @@ fun VysioRoot() {
                     onOpenSearch = { open(Destination.Search()) },
                     onOpenAsk = { open(Destination.Ask) },
                     onOpenTasks = { open(Destination.Tasks) },
+                    onOpenGoals = { open(Destination.Goals) },
                 )
                 Destination.PhotoLab -> ExperimentRoute(onBack = back)
                 Destination.MeaningLab -> MeaningLabRoute(onBack = back)
@@ -111,6 +120,12 @@ fun VysioRoot() {
                     onOpenNote = { id, quote -> open(Destination.NoteDetail(id, quote)) },
                 )
                 Destination.Tasks -> TasksRoute(onBack = back)
+                Destination.Goals -> GoalsRoute(
+                    onBack = back,
+                    onOpenTasks = { open(Destination.Tasks) },
+                    onOpenMemory = { open(Destination.Memory) },
+                )
+                Destination.Memory -> MemoryRoute(onBack = back)
                 is Destination.NoteDetail -> NoteDetailRoute(
                     noteId = target.id,
                     highlight = target.quote,

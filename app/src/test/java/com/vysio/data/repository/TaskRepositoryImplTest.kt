@@ -33,6 +33,14 @@ class TaskRepositoryImplTest {
         assertTrue(repo.observeAll().first().single().done)
     }
 
+    @Test fun openTasksAreTheOnesNotDone() = runTest {
+        repo.add("Pay rent", LocalDate.of(2026, 12, 28))
+        repo.add("Call mum", null)
+        repo.add("Buy milk", LocalDate.of(2026, 12, 21))
+        repo.setDone(1, true)
+        assertEquals(listOf("Buy milk", "Call mum"), repo.open().map { it.title })
+    }
+
     @Test fun mapsBothWays() {
         val task = Task(3, "Renew passport", LocalDate.of(2027, 1, 5), done = true)
         assertEquals(TaskEntity(3, "Renew passport", "2027-01-05", true), task.toEntity())

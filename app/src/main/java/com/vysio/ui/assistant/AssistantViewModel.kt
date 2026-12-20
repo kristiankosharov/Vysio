@@ -19,6 +19,7 @@ import com.vysio.domain.tools.SetReminderTool
 import com.vysio.domain.tools.ToolRunner
 import com.vysio.domain.tools.VysioTool
 import com.vysio.domain.usecase.AskAssistantUseCase
+import com.vysio.ui.components.Approval
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -42,9 +43,6 @@ data class Working(val message: String, val ran: List<ToolRun> = emptyList())
 
 /** A message with no reply. Tools may still have run: [ran] says which. */
 data class FailedSend(val message: String, val ran: List<ToolRun>, val error: AnswerError)
-
-/** A tool waiting for Allow or Don't allow. [isReminder]: Allow may need the notification permission. */
-data class Approval(val text: String, val isReminder: Boolean)
 
 @Immutable
 data class AssistantState(

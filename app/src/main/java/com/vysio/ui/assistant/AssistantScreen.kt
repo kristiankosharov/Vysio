@@ -1,10 +1,6 @@
 package com.vysio.ui.assistant
 
-import android.Manifest
-import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -30,14 +26,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -56,20 +50,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.vysio.domain.model.ToolRun
+import com.vysio.ui.components.ApprovalCard
 import com.vysio.ui.components.GlassCard
 import com.vysio.ui.components.VysioIcons
 import com.vysio.ui.components.enterAnimation
 import com.vysio.ui.components.pretty
+import com.vysio.ui.components.rememberAllow
 import com.vysio.ui.theme.VysioColors
 
 /** Owns the notification permission: asked on Android 13+ the first time a reminder is allowed. */
@@ -81,23 +74,6 @@ fun AssistantRoute(
     vm: AssistantViewModel = hiltViewModel(),
 ) {
     val state by vm.state
-    val context = LocalContext.current
-    var askedForNotifications by rememberSaveable { mutableStateOf(false) }
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) vm.notificationsOff()
-    }
-    val allow = {
-        val reminder = state.approval?.isReminder == true
-        vm.answer(true)
-        if (reminder && !NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !askedForNotifications) {
-                askedForNotifications = true
-                askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                vm.notificationsOff()
-            }
-        }
-    }
     AssistantScreen(
         state,
         onBack = onBack,
@@ -105,7 +81,7 @@ fun AssistantRoute(
         onOpenNote = onOpenNote,
         onSend = vm::send,
         onRetry = vm::retry,
-        onAllow = allow,
+        onAllow = rememberAllow(state.approval, vm::answer, vm::notificationsOff),
         onDeny = { vm.answer(false) },
     )
 }
@@ -221,25 +197,6 @@ fun AssistantScreen(
                 FilledIconButton(onClick = send, enabled = text.isNotBlank() && !busy, modifier = Modifier.size(52.dp)) {
                     Icon(VysioIcons.Send, contentDescription = "Send")
                 }
-            }
-        }
-    }
-}
-
-/** Above the text field until the user chooses: nothing changes without a tap on Allow. */
-@Composable
-private fun ApprovalCard(text: String, onAllow: () -> Unit, onDeny: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        shadowElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onDeny) { Text("Don't allow") }
-                Button(onClick = onAllow) { Text("Allow") }
             }
         }
     }

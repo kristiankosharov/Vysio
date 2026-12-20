@@ -34,6 +34,7 @@ class AskAssistantUseCaseTest {
         val messages = mutableListOf<String>()
         val results = mutableListOf<List<ToolResult>>()
         override fun openChat(tools: List<ToolSpec>, extraRules: String): AssistantChat { specs = tools; return this }
+        override fun openBrain(tools: List<ToolSpec>, extraRules: String) = error("Ask doesn't use the agent")
         override suspend fun send(message: String): ModelTurn { messages += message; return turns.removeFirst() }
         override suspend fun sendResults(results: List<ToolResult>): ModelTurn { this.results += results; return turns.removeFirst() }
     }

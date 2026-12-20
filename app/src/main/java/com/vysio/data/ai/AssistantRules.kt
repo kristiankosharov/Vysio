@@ -20,7 +20,7 @@ fun assistantInstruction(now: LocalDateTime, extraRules: String = ""): String =
 fun ToolSpec.toDeclaration() = FunctionDeclaration(
     name,
     description,
-    params.associate { it.name to Schema.string(it.description) },
+    params.associate { it.name to if (it.list) Schema.array(Schema.string(), it.description) else Schema.string(it.description) },
     optionalParameters = params.filter { it.optional }.map { it.name },
 )
 

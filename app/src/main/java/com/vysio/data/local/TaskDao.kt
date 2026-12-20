@@ -16,6 +16,10 @@ interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY due IS NULL, due")
     fun all(): Flow<List<TaskEntity>>
 
+    /** The tasks not done yet, soonest first: what the agent's listTasks sees. */
+    @Query("SELECT * FROM tasks WHERE done = 0 ORDER BY due IS NULL, due")
+    suspend fun open(): List<TaskEntity>
+
     @Query("UPDATE tasks SET done = :done WHERE id = :id")
     suspend fun setDone(id: Long, done: Boolean)
 }

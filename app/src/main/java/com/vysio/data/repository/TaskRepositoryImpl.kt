@@ -15,5 +15,7 @@ class TaskRepositoryImpl @Inject constructor(private val dao: TaskDao) : TaskRep
 
     override fun observeAll(): Flow<List<Task>> = dao.all().map { list -> list.map { it.toTask() } }
 
+    override suspend fun open(): List<Task> = dao.open().map { it.toTask() }
+
     override suspend fun setDone(id: Long, done: Boolean) = dao.setDone(id, done)
 }
