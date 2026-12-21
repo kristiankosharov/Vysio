@@ -127,6 +127,7 @@ app/src/main/java/com/vysio/
    └─ theme/        colours, typography, theme
 
 agora/              Agora's Android voice quickstart, kept as Agora wrote it (session, audio, transcript)
+server/             the voice server (FastAPI): starts the Agora agent, queues its tool calls for the phone
 ```
 
 ## Getting started
@@ -138,7 +139,12 @@ agora/              Agora's Android voice quickstart, kept as Agora wrote it (se
    ```bash
    adb push embeddinggemma-2-text-270m.litertlm /sdcard/Android/data/com.vysio/files/
    ```
-5. **Voice server** (optional, for Talk): run the Python server from [Agora's Android quickstart](https://github.com/AgoraIO-Conversational-AI/agent-quickstart-android), extended with Vysio's phone tools (`app/phone_tools.py` on the server; the server is not in this repository), and give it a public HTTPS tunnel:
+5. **Voice server** (optional, for Talk): the Python server in `server/` comes from [Agora's Android quickstart](https://github.com/AgoraIO-Conversational-AI/agent-quickstart-android) (MIT, see `server/LICENSE.md`), extended with Vysio's phone tools in `server/app/phone_tools.py`. Set it up once, then run it with a public HTTPS tunnel:
+   ```bash
+   python3 -m venv server/.venv && source server/.venv/bin/activate
+   pip install -r server/requirements-dev.txt
+   cp -n server/.env.example server/.env.local   # add your Agora App ID and certificate; never committed
+   ```
    ```bash
    ./server/run.sh                            # http://127.0.0.1:8000
    ./server/tunnel.sh --provider cloudflare   # prints the https:// URL

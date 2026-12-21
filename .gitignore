@@ -33,3 +33,10 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Voice server (Python): secrets, virtualenv and caches
+server/.env
+server/.env.local
+server/.venv/
+__pycache__/
+.pytest_cache/
