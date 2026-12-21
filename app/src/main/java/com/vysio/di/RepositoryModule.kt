@@ -10,6 +10,8 @@ import com.vysio.data.repository.EmbeddingRepository
 import com.vysio.data.repository.EmbeddingRepositoryImpl
 import com.vysio.data.repository.ExperimentRepository
 import com.vysio.data.repository.ExperimentRepositoryImpl
+import com.vysio.data.repository.ModelDownloadRepository
+import com.vysio.data.repository.WorkManagerModelDownloadRepository
 import com.vysio.data.repository.NoteIndexRepository
 import com.vysio.data.repository.NoteIndexRepositoryImpl
 import com.vysio.data.repository.NoteRepositoryImpl
@@ -36,4 +38,5 @@ abstract class RepositoryModule {
     @Binds @Singleton abstract fun tasks(impl: TaskRepositoryImpl): TaskRepository
     @Binds @Singleton abstract fun assistant(impl: AssistantRepositoryImpl): AssistantRepository
     @Binds @Singleton abstract fun experiments(impl: ExperimentRepositoryImpl): ExperimentRepository
+    @Binds @Singleton abstract fun modelDownload(impl: WorkManagerModelDownloadRepository): ModelDownloadRepository
 }

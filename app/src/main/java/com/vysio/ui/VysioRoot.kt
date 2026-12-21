@@ -31,7 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.vysio.ui.assistant.VysioTabScreen
+import com.vysio.ui.conversation.ConversationRoute
 import com.vysio.ui.components.AuroraBackground
 import com.vysio.ui.detail.NoteDetailRoute
 import com.vysio.ui.experiment.ExperimentRoute
@@ -152,7 +152,7 @@ fun VysioRoot() {
                             onOpenSearchTest = { open(Destination.SearchTest) },
                         )
                         Destination.Tasks -> TasksRoute()
-                        Destination.Vysio -> VysioTabScreen(
+                        Destination.Vysio -> ConversationRoute(
                             onOpenNote = { id, quote -> open(Destination.NoteDetail(id, quote)) },
                             onOpenTasks = { select(Tab.TASKS) },
                         )

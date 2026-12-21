@@ -40,6 +40,9 @@ android {
         // On the JVM those stubs would throw; let them return defaults instead.
         unitTests.isReturnDefaultValues = true
     }
+    packaging {
+        jniLibs.pickFirsts += "**/libaosl.so" // two Agora libraries share it
+    }
     buildFeatures {
         compose = true
         buildConfig = true // App Check picks the debug provider on debug builds
@@ -78,6 +81,10 @@ dependencies {
 
     // Tool calls (Day 19): the model's arguments and our results are JSON objects.
     implementation(libs.kotlinx.serialization.json)
+
+    // Live voice (Day 21): Agora's quickstart in its own module, and OkHttp for the bridge that runs its tools here.
+    implementation(project(":agora"))
+    implementation(libs.okhttp)
 
     // Room: the one notes table every later day reads from.
     implementation(libs.androidx.room.ktx)
@@ -132,8 +139,17 @@ kover {
                     "com.vysio.data.index.WorkManagerIndexScheduler*",
                     "com.vysio.data.reminder.ReminderWorker*",
                     "com.vysio.data.reminder.WorkManagerReminderScheduler*",
+                    // The model download: a real network and WorkManager. sha256 and toModelState stay covered.
+                    "com.vysio.data.download.ModelDownloadWorker",
+                    "com.vysio.data.download.ModelDownloadWorker\$*",
+                    "com.vysio.data.repository.WorkManagerModelDownloadRepository",
+                    "com.vysio.data.repository.WorkManagerModelDownloadRepository\$*",
                     // LiteRT-LM's native engine and a real model file: needs a device.
                     "com.vysio.data.embedding.LiteRtEmbedder*",
+                    // The bridge's network loop and VoiceScreen: need the server and a device.
+                    "com.vysio.ui.talk.PhoneBridge*",
+                    "com.vysio.ui.talk.VoiceKt*",
+                    "com.vysio.data.repository.AgoraLiveVoiceRepository*", // a network call to the voice server
                     // Generated code: Hilt, Dagger, Room, BuildConfig.
                     "*Hilt_*",
                     "*_HiltModules*",

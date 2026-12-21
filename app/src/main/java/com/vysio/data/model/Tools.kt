@@ -15,17 +15,10 @@ data class ToolCall(val name: String, val args: Map<String, JsonElement>, val id
 /** What a tool said, sent back to the model under the call's [id]. */
 data class ToolResult(val name: String, val response: JsonObject, val id: String?)
 
-/** The model's turn in a chat: words for the user, tools it wants run first, or no turn at all. */
-sealed interface ModelTurn {
-    data class Text(val text: String) : ModelTurn
-    data class Calls(val calls: List<ToolCall>) : ModelTurn
-    data class Failed(val error: AnswerError) : ModelTurn
-}
-
 /** One reply in an agent run: words, tools to run, and the tokens it cost. No calls means the model is done. */
 data class Turn(val text: String?, val calls: List<ToolCall>, val tokens: Int)
 
-/** What the agent sends: the goal first, then the results of each round. */
+/** What the agent sends: the user's message first, then the results of each round. */
 sealed interface BrainMessage {
     data class Goal(val text: String) : BrainMessage
     data class Results(val results: List<ToolResult>) : BrainMessage

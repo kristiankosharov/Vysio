@@ -6,7 +6,6 @@ import com.vysio.data.model.ToolCall
 import com.vysio.data.model.ToolSpec
 import com.vysio.data.model.Turn
 import com.vysio.data.repository.AnswerRepository
-import com.vysio.data.repository.AssistantChat
 import com.vysio.data.repository.AssistantRepository
 import com.vysio.data.repository.Brain
 import com.vysio.domain.agent.Step
@@ -41,7 +40,6 @@ class NewAgentUseCaseTest {
     private var rules = ""
     private val turns = ArrayDeque<Turn>()
     private val assistant = object : AssistantRepository {
-        override fun openChat(tools: List<ToolSpec>, extraRules: String): AssistantChat = error("Goals don't use the chat")
         override fun openBrain(tools: List<ToolSpec>, extraRules: String): Brain {
             specs = tools; rules = extraRules
             return Brain { _: BrainMessage -> turns.removeFirst() }
@@ -80,7 +78,7 @@ class NewAgentUseCaseTest {
 
     @Test fun rulesSayNothingYetWithNoFacts() {
         assertTrue(agentRules(emptyList()).endsWith("What you remember about the user:\nnothing yet"))
-        assertTrue(agentRules(emptyList()).startsWith("Work towards the user's goal in small steps:\n1. If it needs more than one step, call makePlan first."))
+        assertTrue(agentRules(emptyList()).startsWith("For a question, look it up and answer in a few words.\nFor a job, work in small steps:\n1. If it needs more than one step, call makePlan first."))
     }
 
     @Test fun memoryCanBeSeenAndForgotten() = runTest {

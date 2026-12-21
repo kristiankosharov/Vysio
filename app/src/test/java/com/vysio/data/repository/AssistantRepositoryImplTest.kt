@@ -10,7 +10,6 @@ import com.vysio.data.ai.ToolChatStarter
 import com.vysio.data.model.AnswerError
 import com.vysio.data.model.BrainError
 import com.vysio.data.model.BrainMessage
-import com.vysio.data.model.ModelTurn
 import com.vysio.data.model.ToolCall
 import com.vysio.data.model.ToolParam
 import com.vysio.data.model.ToolResult
@@ -50,33 +49,23 @@ class AssistantRepositoryImplTest {
     }
 
     @Test fun startsAChatWithTheToolsAndTheTime() {
-        repo.openChat(specs, extraRules = "- Be brief.")
+        repo.openBrain(specs, extraRules = "- Be brief.")
         assertEquals(1, declarations.size)
         assertTrue(instruction.startsWith("You are Vysio, an assistant for the user's notes. It is now 2026-12-20T08:00."))
         assertTrue(instruction.endsWith("- Be brief."))
     }
 
-    @Test fun wordsOrToolCalls() = runTest {
-        val args = mapOf("title" to JsonPrimitive("Call the plumber"))
-        coEvery { chat.sendMessage("hi") } returns response("Hello!")
-        coEvery { chat.sendMessage("silent") } returns response(null)
-        coEvery { chat.sendMessage("add it") } returns response(null, listOf(FunctionCallPart("createTask", args, "c1")))
-        val session = repo.openChat(specs)
-
-        assertEquals(ModelTurn.Text("Hello!"), session.send("hi"))
-        assertEquals(ModelTurn.Text(""), session.send("silent"))
-        assertEquals(ModelTurn.Calls(listOf(ToolCall("createTask", args, "c1"))), session.send("add it"))
-    }
-
     @Test fun sendsEveryResultBackInOneMessage() = runTest {
         val sent = slot<Content>()
-        coEvery { chat.sendMessage(capture(sent)) } returns response("Done: both added.")
+        val done = response("Done: both added.")
+        every { done.usageMetadata } returns null
+        coEvery { chat.sendMessage(capture(sent)) } returns done
         val a = buildJsonObject { put("status", "created") }
         val b = buildJsonObject { put("status", "already exists") }
 
-        val turn = repo.openChat(specs).sendResults(listOf(ToolResult("createTask", a, "c1"), ToolResult("createTask", b, "c2")))
+        val turn = repo.openBrain(specs, "").send(BrainMessage.Results(listOf(ToolResult("createTask", a, "c1"), ToolResult("createTask", b, "c2"))))
 
-        assertEquals(ModelTurn.Text("Done: both added."), turn)
+        assertEquals("Done: both added.", turn.text)
         val parts = sent.captured.parts.map { it as FunctionResponsePart }
         assertEquals(listOf("c1", "c2"), parts.map { it.id })
         assertEquals(listOf(a, b), parts.map { it.response })
@@ -111,8 +100,4 @@ class AssistantRepositoryImplTest {
         assertEquals(1, declarations.size)
     }
 
-    @Test fun aLostConnectionIsATurnThatFailed() = runTest {
-        coEvery { chat.sendMessage(any<String>()) } throws IOException("no network")
-        assertEquals(ModelTurn.Failed(AnswerError.OFFLINE), repo.openChat(specs).send("hi"))
-    }
 }

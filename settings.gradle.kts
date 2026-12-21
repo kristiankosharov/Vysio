@@ -24,4 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Vysio"
 include(":app")
+include(":agora")
  
