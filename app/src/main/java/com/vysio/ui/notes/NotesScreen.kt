@@ -1,5 +1,7 @@
 package com.vysio.ui.notes
 
+import com.vysio.BuildConfig
+
 import android.content.Intent
 import android.provider.Settings
 
@@ -93,8 +95,9 @@ fun NotesScreen(
     onOpenPhotoLab: () -> Unit,
     onOpenMeaningLab: () -> Unit,
     onOpenSearchTest: () -> Unit,
+    onOpenExam: () -> Unit,
 ) {
-    val more = MoreActions(onOpenMemory, onOpenPhotoLab, onOpenMeaningLab, onOpenSearchTest)
+    val more = MoreActions(onOpenMemory, onOpenPhotoLab, onOpenMeaningLab, onOpenSearchTest, onOpenExam)
     // Cards stagger in the first time they're shown, not every time they scroll back into view.
     val seen = remember { mutableSetOf<Long>() }
 
@@ -243,6 +246,7 @@ private class MoreActions(
     val onOpenPhotoLab: () -> Unit,
     val onOpenMeaningLab: () -> Unit,
     val onOpenSearchTest: () -> Unit,
+    val onOpenExam: () -> Unit,
 )
 
 /** Top right: Memory, notification settings, and the labs. */
@@ -278,6 +282,8 @@ private fun MoreMenu(actions: MoreActions, modifier: Modifier = Modifier) {
             MenuItem("Photo size lab", VysioIcons.Science, listOf(VysioColors.Teal, VysioColors.Sky), close, actions.onOpenPhotoLab)
             MenuItem("Meaning lab", VysioIcons.Sparkle, listOf(VysioColors.Violet, VysioColors.Pink), close, actions.onOpenMeaningLab)
             MenuItem("Search test", VysioIcons.Search, listOf(VysioColors.Sky, VysioColors.Violet), close, actions.onOpenSearchTest)
+            // The exam calls Gemini 20 times: a debug build only.
+            if (BuildConfig.DEBUG) MenuItem("Exam", VysioIcons.Science, listOf(VysioColors.Gold, VysioColors.Coral), close, actions.onOpenExam)
         }
     }
 }

@@ -34,6 +34,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.vysio.ui.conversation.ConversationRoute
 import com.vysio.ui.components.AuroraBackground
 import com.vysio.ui.detail.NoteDetailRoute
+import com.vysio.ui.exam.ExamRoute
 import com.vysio.ui.experiment.ExperimentRoute
 import com.vysio.ui.meaning.MeaningLabRoute
 import com.vysio.ui.memory.MemoryRoute
@@ -60,6 +61,7 @@ private sealed interface Destination {
     data object PhotoLab : Destination
     data object MeaningLab : Destination
     data object SearchTest : Destination
+    data object Exam : Destination
     data object Memory : Destination
     /** [quote]: words to highlight, when opened from an answer's source. */
     data class NoteDetail(val id: Long, val quote: String? = null) : Destination
@@ -76,6 +78,7 @@ private fun Destination.route(): String = when (this) {
     Destination.PhotoLab -> "photo-lab"
     Destination.MeaningLab -> "meaning-lab"
     Destination.SearchTest -> "search-test"
+    Destination.Exam -> "exam"
     Destination.Memory -> "memory"
     is Destination.NoteDetail -> "note/$id" + (quote?.let { "?" + it.encoded() } ?: "")
 }
@@ -87,6 +90,7 @@ private fun destination(route: String): Destination = when {
     route == "photo-lab" -> Destination.PhotoLab
     route == "meaning-lab" -> Destination.MeaningLab
     route == "search-test" -> Destination.SearchTest
+    route == "exam" -> Destination.Exam
     route == "memory" -> Destination.Memory
     route.startsWith("note/") -> {
         val (id, quote) = route.removePrefix("note/").split("?", limit = 2).let { it[0] to it.getOrNull(1)?.decoded() }
@@ -150,6 +154,7 @@ fun VysioRoot() {
                             onOpenPhotoLab = { open(Destination.PhotoLab) },
                             onOpenMeaningLab = { open(Destination.MeaningLab) },
                             onOpenSearchTest = { open(Destination.SearchTest) },
+                            onOpenExam = { open(Destination.Exam) },
                         )
                         Destination.Tasks -> TasksRoute()
                         Destination.Vysio -> ConversationRoute(
@@ -160,6 +165,7 @@ fun VysioRoot() {
                         Destination.PhotoLab -> ExperimentRoute(onBack = { nav.back()?.let { go(it, false) } })
                         Destination.MeaningLab -> MeaningLabRoute(onBack = { nav.back()?.let { go(it, false) } })
                         Destination.SearchTest -> SearchTestRoute(onBack = { nav.back()?.let { go(it, false) } })
+                        Destination.Exam -> ExamRoute(onBack = { nav.back()?.let { go(it, false) } })
                         Destination.Memory -> MemoryRoute(onBack = { nav.back()?.let { go(it, false) } })
                         is Destination.NoteDetail -> NoteDetailRoute(
                             noteId = target.id,
