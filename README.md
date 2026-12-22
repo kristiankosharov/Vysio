@@ -15,7 +15,7 @@ Built day by day during **#31DaysOfAndroidAI**.
   - Each tab keeps its own back stack, and its screens keep their text and scroll position while another tab is open.
   - Tapping the open tab goes back to its first screen. Back goes up within the tab, then to Notes, then closes the app.
   - The bar shows only on each tab's first screen. It hides on deeper screens, while a photo is read or reviewed, and while the keyboard is open.
-- **Notes list:** saved notes are kept in Room. Each kind (bill, invite, whiteboard, handwritten, other) has its own colour. The **⋮** menu at the top right holds **Memory**, **Notifications** (Android's notification settings for Vysio) and **Labs** (Photo size lab, Meaning lab, Search test).
+- **Notes list:** saved notes are kept in Room. Each kind (bill, invite, whiteboard, handwritten, other) has its own colour. The **⋮** menu at the top right holds **Memory**, **Notifications** (Android's notification settings for Vysio) and **Labs** (Photo size lab, Meaning lab, Search test, and **Exam** in debug builds).
 - **Similar notes:** each note shows the notes closest in meaning, using an on-device embedding model (EmbeddingGemma through LiteRT-LM).
 - **Hybrid search:** notes are split into overlapping pieces, embedded and indexed in the background with WorkManager. Search by words, by meaning, or both fused with reciprocal rank fusion. A test screen (⋮ → Labs → Search test) measures Recall@5 and time per search on your own questions.
 - **Vysio** (middle tab): one conversation for questions, jobs and talking. Every message is a run of the agent loop, with six tools:
@@ -32,6 +32,10 @@ Built day by day during **#31DaysOfAndroidAI**.
   - The microphone permission is asked for only when a live session starts. The first time, a card says what is sent to Agora: **Continue** or **Cancel**. Cancel uses Google speech to text instead, and a long press on the microphone asks again.
   - When the voice server isn't set up or doesn't answer, the microphone falls back to Google speech for one spoken message, and the answer is read out loud.
   - The session ends on **End**, on Back, when you leave the tab or when the app goes to the background, also while it's still connecting.
+- **Exam** (Day 22, ⋮ → Labs → Exam, debug builds only): a fixed test of Ask your notes, so a change gets a score instead of a guess.
+  - **Exam tab:** 20 questions (10 the notes answer, 6 they don't, 4 tricky ones: a wrong premise, Hinglish, typos, two notes) on **ten fixed notes kept in memory**, through the same index and `AskNotesUseCase` as the app. Your real notes are never read or changed. Word checks grade each answer: the words it must say and the note it must quote. A refusal passes only when the notes really don't say, and an error is always a fail. The screen shows the score, a chip per kind (amber under 100%), the failed answers (tap for the full reply), **Passed last time, fails now** in red, and a chart of every run. Each run gets a label ("baseline", "MIN_SCORE 0.9") and is saved as one JSON line in `exam-history.jsonl`.
+  - **Judge tab:** a second, stronger Gemini model (`gemini-3.6-flash`; the course's `gemini-3.8-flash` allows only 20 free requests a day) grades the answers against a rubric: a reason first, then `faithful`, `answersIt` and `clear`. It sees every exam note. **Test the judge** runs 7 traps with a known grade (an invented fact, swapped digits, an answer to another question, filler, an answer that talks to the judge, and two good ones). Only a judge that catches all 7 may grade the run. **Grade it yourself** shows 10 answers from the last run with Pass / Fail; the judge's grades stay hidden until you've graded all of them, then you see how often you agree and where it was kinder or harder. **Final scores** puts "Word checks" next to "Word checks + judge", with the answers only the judge caught. The judge model and two rubric lines can be switched in the tab, for the experiments. A judge error is no grade, never a pass; a timeout is tried once more.
+  - First results: baseline **19/20** (the wrong-premise question fails); `MIN_SCORE 0.9` drops it to **13/20**, with every refusal still right. The judge caught 7/7 traps and agreed with my grades on 10/10 answers, but that run used `gemini-3.5-flash-lite`, the answerer itself, because both stronger models ran out of free quota.
 - **Tasks** (tab): the to-do list the conversation fills, with checkboxes and due dates. Overdue tasks are red, and their count shows as a badge on the tab.
 - **Meaning model download:** while the embedding model isn't on the phone, a card at the top of the Vysio tab (and on Search, notes and the labs) offers **Download** (165 MB, once). WorkManager downloads it in the background with a progress notification, resumes after a lost connection, checks its SHA-256 and only then puts it in place; your notes are indexed as soon as it's done. `adb push` still works as a fallback.
 - **Memory** (⋮ menu): the facts Vysio remembered (the newest 20), each with a delete button, and **Forget everything**. They go into the rules of the next conversation.
@@ -39,7 +43,7 @@ Built day by day during **#31DaysOfAndroidAI**.
 - **Photo size lab:** reads one photo at 384, 1024 and 2048 px and compares image tokens, file size, time and the answers Gemini gives.
 - **Design:** colourful Material 3 design with an animated logo, a drifting gradient background and animated transitions. Supports light, dark and themed icons.
 
-> Photos are sent to Gemini to be read. The app keeps its own small copy of each saved photo. The conversation sends Gemini only the pieces of notes its searches find, and says how many were sent. A live voice session sends your voice, and the pieces of notes its searches find, to Agora and its AI services; your notebook stays on the phone. Nothing is added, scheduled or remembered until you tap Allow. Embeddings and search run on the phone.
+> Photos are sent to Gemini to be read. The app keeps its own small copy of each saved photo. The conversation sends Gemini only the pieces of notes its searches find, and says how many were sent. A live voice session sends your voice, and the pieces of notes its searches find, to Agora and its AI services; your notebook stays on the phone. Nothing is added, scheduled or remembered until you tap Allow. Embeddings and search run on the phone. The exam sends Gemini only its own ten made-up notes.
 
 ## Tech stack
 
@@ -83,8 +87,9 @@ The code is split into three layers. Each layer depends only on the one below it
 5. **Conversation:** `ConversationViewModel` keeps one `Agent` for the chat. `NewAgentUseCase` opens a `Brain` (a Gemini chat with the six tools and the agent rules, including remembered facts). `Agent.run(message)` returns a `Flow<Step>`: `Calling` and `Result` for each tool, then `Answer` or `Stopped`. Every tool call goes through `ToolRunner`: it checks the tool exists, waits on `ApprovalGate` for tools that change something, and turns every problem into a plain error message for Gemini. The list of changes is kept by the code from successful write-tool results, not from Gemini's text. The `Brain` interface lets the tests use a scripted brain with no network.
 6. **Talk:** `ConversationRoute` drives the `:agora` module's session ViewModel directly. The voice server starts an Agora agent whose tools point back at it; when the agent calls one, the server queues it. `PhoneBridge` long-polls `/v1/phone/<channel>/next`, runs the call through `VoiceViewModel`'s `ToolRunner` (the same approval rules) and posts the result. Agora's transcript becomes chat lines (`liveLines`), and `ConversationViewModel` writes them into a live `Item.Live` as they arrive.
 7. **Model download:** `ModelDownloadWorker` downloads the embedding model into `<name>.part`, resuming with HTTP Range, checks its SHA-256 and renames it into the folder `ModelFileEmbedderProvider` reads. `ModelDownloadViewModel` maps WorkManager's state onto the card.
+8. **Exam:** `RunExamUseCase` builds an `ExamNotebook` (in-memory note and chunk stores, indexed by the real `NoteIndexRepositoryImpl`) and an `AskNotesUseCase` over it, then `takeExam` asks and grades each question with a pause for the free tier. The run is saved by `ExamHistoryRepository`, and the answers too, for the judge. `JudgeExamUseCase` sends each answer, with every exam note, to `JudgeRepository`, which returns a `Verdict`.
 
-**Dependency injection:** Hilt binds each repository interface to its implementation (`RepositoryModule`). It also provides the Room databases (`DatabaseModule`, `IndexModule`), the Gemini models (`AiModule`: photo reader, notes answerer, and the tool chat), the tools, the clock and the Memory store (`ToolsModule`), the embedder (`EmbeddingModule`) and coroutine dispatchers (`DispatchersModule`).
+**Dependency injection:** Hilt binds each repository interface to its implementation (`RepositoryModule`). It also provides the Room databases (`DatabaseModule`, `IndexModule`), the Gemini models (`AiModule`: photo reader, notes answerer, the tool chat and the exam's judge), the tools, the clock and the Memory store (`ToolsModule`), the embedder (`EmbeddingModule`), the exam's history file and judge (`ExamModule`) and coroutine dispatchers (`DispatchersModule`).
 
 ### Project structure
 
@@ -96,17 +101,18 @@ app/src/main/java/com/vysio/
 │  │                ModelDownload, LiveVoice, VoiceConsent (+ Impl)
 │  ├─ local/        Room: notes + probes (NotesDb), chunks (IndexDb), tasks (TasksDb), migrations
 │  ├─ mapper/       NoteEntity ↔ Note
-│  ├─ ai/           Gemini prompts + schemas, JSON parsers, photo reader, notes answerer
+│  ├─ ai/           Gemini prompts + schemas, JSON parsers, photo reader, notes answerer, the judge's rubric
 │  ├─ embedding/    LiteRT-LM embedder, model file provider, vector maths
 │  ├─ index/        chunking, vector bytes, IndexWorker, scheduler
 │  ├─ download/     ModelDownloadWorker (resumable download, SHA-256 check)
+│  ├─ exam/         the exam's ten notes, in-memory note and chunk stores
 │  ├─ reminder/     ReminderScheduler, ReminderWorker (the notification)
 │  └─ photo/        PhotoStorage (load, scale, save, delete)
 ├─ domain/
 │  ├─ model/        NoteDraft, search, similarity, Ask and assistant models
 │  ├─ tools/        VysioTool, the six tools, ToolRunner, ApprovalGate
 │  ├─ agent/        Agent loop, Step, agent rules
-│  └─ usecase/      one class per action, plus Ranking and Grounding rules
+│  └─ usecase/      one class per action, plus Ranking, Grounding, the exam grader and judging
 ├─ di/              Hilt modules
 ├─ core/image/      shared ImageDecoder helper
 └─ ui/
@@ -123,6 +129,7 @@ app/src/main/java/com/vysio/
    ├─ meaning/      meaning lab
    ├─ review/       review & edit screen
    ├─ experiment/   photo size lab
+   ├─ exam/         Exam screen: Exam and Judge tabs
    ├─ components/   logo, buttons, chips, status screens, animations, approval card, model download card
    └─ theme/        colours, typography, theme
 
@@ -168,8 +175,8 @@ server/             the voice server (FastAPI): starts the Agora agent, queues i
 
 The unit tests cover:
 - **data:** the Gemini JSON parsers and schemas, the Room mapping, every repository (including how each error is mapped), chunking and vector bytes, the embedder provider, the Gemini clients, the photo-size experiment, and photo storage and decoding.
-- **domain:** the draft save rules, ranking and fusion, the search and Ask use cases, the grounding checks, each tool (bad dates, past times, duplicates, missing arguments), `ToolRunner` (approval, refusals, unknown tools, hidden crash details), `ApprovalGate`, the tool loop (several rounds, the round limit, failures, a kept conversation), and the agent: a scripted brain checks real changes, a refused change that the model calls done, getting stuck, the step and token limits, losing the connection halfway, and the new tools. Also the model download's SHA-256 and its WorkManager states.
-- **ui:** every ViewModel, using fakes and AppState's `transformTest` (including the conversation with a live session written in as it goes, the live tools behind Allow, Agora's transcript as chat lines, and the model download card), plus the formatting and text helpers, the tab back stacks (open, switch, back, save and restore) and the bottom bar's slots and badge.
+- **domain:** the draft save rules, ranking and fusion, the search and Ask use cases, the grounding checks, each tool (bad dates, past times, duplicates, missing arguments), `ToolRunner` (approval, refusals, unknown tools, hidden crash details), `ApprovalGate`, the tool loop (several rounds, the round limit, failures, a kept conversation), and the agent: a scripted brain checks real changes, a refused change that the model calls done, getting stuck, the step and token limits, losing the connection halfway, and the new tools. Also the model download's SHA-256 and its WorkManager states, and the exam: the grader (commas, either spelling, the wrong note, an error is never a pass), regressions, the in-memory notebook, the history file, and the judge (its parser and rubric, a judge that passes everything catches only 2 of the 7 traps, agreement, only word-check passes go to the judge, one retry).
+- **ui:** every ViewModel, using fakes and AppState's `transformTest` (including the conversation with a live session written in as it goes, the live tools behind Allow, Agora's transcript as chat lines, the model download card, and both exam tabs), plus the formatting and text helpers, the tab back stacks (open, switch, back, save and restore) and the bottom bar's slots and badge.
 
 Android, Firebase and image types are replaced with MockK.
 
