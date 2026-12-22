@@ -23,12 +23,16 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -59,16 +63,39 @@ import com.vysio.ui.components.enterAnimation
 import com.vysio.ui.theme.VysioColors
 
 @Composable
-fun ExamRoute(onBack: () -> Unit, vm: ExamViewModel = hiltViewModel()) {
+fun ExamRoute(onBack: () -> Unit, vm: ExamViewModel = hiltViewModel(), judge: JudgeViewModel = hiltViewModel()) {
     val state by vm.state
-    ExamScreen(state, onBack = onBack, onRun = vm::run)
+    val judgeState by judge.state
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    // The Exam tab may have made a new run: the Judge tab grades the latest one.
+    LaunchedEffect(tab, state.history.size) { if (tab == 1) judge.reload() }
+    ExamScreen(
+        tab = tab,
+        onTab = { tab = it },
+        onBack = onBack,
+        exam = { ExamBody(state, onRun = vm::run) },
+        judge = {
+            JudgeBody(
+                judgeState,
+                onSetup = judge::change,
+                onTestJudge = judge::testJudge,
+                onGrade = judge::grade,
+                onCompare = judge::compare,
+                onJudgeRun = judge::judgeRun,
+            )
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ExamScreen(state: ExamState, onBack: () -> Unit, onRun: (String) -> Unit) {
-    var label by rememberSaveable { mutableStateOf("baseline") }
-    val focus = LocalFocusManager.current
+fun ExamScreen(
+    tab: Int,
+    onTab: (Int) -> Unit,
+    onBack: () -> Unit,
+    exam: @Composable () -> Unit,
+    judge: @Composable () -> Unit,
+) {
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
@@ -88,60 +115,72 @@ fun ExamScreen(state: ExamState, onBack: () -> Unit, onRun: (String) -> Unit) {
             )
         },
     ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .animateContentSize(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            state.missingModelFolder?.let { ModelMissingCard(it, onCheckAgain = { onRun(label) }, modifier = Modifier.enterAnimation()) }
-
-            GlassCard(Modifier.enterAnimation(1)) {
-                OutlinedTextField(
-                    label, { label = it }, Modifier.fillMaxWidth(),
-                    label = { Text("What did you change?") },
-                    placeholder = { Text("baseline, k = 3, MIN_SCORE 0.9…") },
-                    singleLine = true,
-                    enabled = !state.running,
-                )
-                GradientButton(
-                    text = if (state.running) "Running…" else "Run the exam",
-                    onClick = { if (!state.running) { focus.clearFocus(); onRun(label) } },
-                    modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = if (state.running) 0.5f else 1f },
-                    icon = VysioIcons.Sparkle,
-                )
-                if (state.running) {
-                    Text("Question ${state.question} of ${state.total}", style = MaterialTheme.typography.bodyMedium)
-                    LinearProgressIndicator(
-                        progress = { state.question / state.total.toFloat() },
-                        modifier = Modifier.fillMaxWidth().clip(CircleShape),
-                    )
-                }
-                state.error?.let {
-                    Text("Couldn't run the exam: $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                }
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            PrimaryTabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
+                Tab(selected = tab == 0, onClick = { onTab(0) }, text = { Text("Exam") })
+                Tab(selected = tab == 1, onClick = { onTab(1) }, text = { Text("Judge") })
             }
-
-            state.result?.let { result ->
-                if (result.regressions.isNotEmpty()) Regressions(result.regressions, Modifier.enterAnimation())
-                ReportCardView(result.card.score, result.card.total, result.card.byKind, result.card.medianMs, Modifier.enterAnimation())
-                Text(
-                    if (result.card.failed.isEmpty()) "Every question passed." else "Failed (${result.card.failed.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                result.card.failed.forEach { FailedRow(it) }
-            }
-
-            if (state.history.isNotEmpty()) {
-                Text("History", style = MaterialTheme.typography.titleMedium)
-                GlassCard { HistoryChart(state.history.takeLast(8)) }
-            }
-            Spacer(Modifier.height(24.dp))
+            if (tab == 0) exam() else judge()
         }
+    }
+}
+
+@Composable
+private fun ExamBody(state: ExamState, onRun: (String) -> Unit) {
+    var label by rememberSaveable { mutableStateOf("baseline") }
+    val focus = LocalFocusManager.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .animateContentSize(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        state.missingModelFolder?.let { ModelMissingCard(it, onCheckAgain = { onRun(label) }, modifier = Modifier.enterAnimation()) }
+
+        GlassCard(Modifier.enterAnimation(1)) {
+            OutlinedTextField(
+                label, { label = it }, Modifier.fillMaxWidth(),
+                label = { Text("What did you change?") },
+                placeholder = { Text("baseline, k = 3, MIN_SCORE 0.9…") },
+                singleLine = true,
+                enabled = !state.running,
+            )
+            GradientButton(
+                text = if (state.running) "Running…" else "Run the exam",
+                onClick = { if (!state.running) { focus.clearFocus(); onRun(label) } },
+                modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = if (state.running) 0.5f else 1f },
+                icon = VysioIcons.Sparkle,
+            )
+            if (state.running) {
+                Text("Question ${state.question} of ${state.total}", style = MaterialTheme.typography.bodyMedium)
+                LinearProgressIndicator(
+                    progress = { state.question / state.total.toFloat() },
+                    modifier = Modifier.fillMaxWidth().clip(CircleShape),
+                )
+            }
+            state.error?.let {
+                Text("Couldn't run the exam: $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            }
+        }
+
+        state.result?.let { result ->
+            if (result.regressions.isNotEmpty()) Regressions(result.regressions, Modifier.enterAnimation())
+            ReportCardView(result.card.score, result.card.total, result.card.byKind, result.card.medianMs, Modifier.enterAnimation())
+            Text(
+                if (result.card.failed.isEmpty()) "Every question passed." else "Failed (${result.card.failed.size})",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            result.card.failed.forEach { FailedRow(it) }
+        }
+
+        if (state.history.isNotEmpty()) {
+            Text("History", style = MaterialTheme.typography.titleMedium)
+            GlassCard { HistoryChart(state.history.takeLast(8)) }
+        }
+        Spacer(Modifier.height(24.dp))
     }
 }
 

@@ -2,6 +2,7 @@ package com.vysio.domain.usecase
 
 import com.vysio.data.exam.ExamNotebook
 import com.vysio.data.model.EmbeddingOutcome
+import com.vysio.data.model.ExamAnswer
 import com.vysio.data.model.ExamRun
 import com.vysio.data.repository.AnswerRepository
 import com.vysio.data.repository.EmbeddingRepository
@@ -39,6 +40,7 @@ class RunExamUseCase @Inject constructor(
         val results = takeExam(ask = { ask(it) }, cases = cases, pauseMs = pauseMs, now = now, onProgress = onProgress)
         val broken = regressions(history.lastPassed(), results)
         val card = reportCard(label, results)
+        history.saveAnswers(results.map { ExamAnswer(it.case.question, it.reply, it.answered, it.passed, it.why) })
         history.save(ExamRun(card.label, now(), card.score, card.total, results.filter { it.passed }.map { it.case.question }))
         return EmbeddingOutcome.Done(ExamResult(card, results, broken, history.runs()))
     }

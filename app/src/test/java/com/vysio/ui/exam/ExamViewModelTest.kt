@@ -24,6 +24,8 @@ class ExamViewModelTest {
         val saved = start.toMutableList()
         override suspend fun save(run: ExamRun) { saved += run }
         override suspend fun runs() = saved.toList()
+        override suspend fun saveAnswers(answers: List<com.vysio.data.model.ExamAnswer>) = Unit
+        override suspend fun lastAnswers() = emptyList<com.vysio.data.model.ExamAnswer>()
     }
 
     private val history = MemoryHistory(listOf(ExamRun("old", 1, 10, 20, emptyList())))

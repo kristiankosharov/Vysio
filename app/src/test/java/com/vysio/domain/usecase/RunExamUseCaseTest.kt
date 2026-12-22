@@ -43,6 +43,9 @@ class RunExamUseCaseTest {
         assertEquals(listOf("baseline"), result.history.map { it.label })
         assertEquals(7L, result.history.single().time)
         assertTrue(prompts.any { "BESCOM" in it }) // Gemini read the exam's notes, not the real ones
+        val saved = history.lastAnswers()
+        assertEquals(20, saved.size)
+        assertEquals(result.results.map { it.passed }, saved.map { it.passed })
     }
 
     @Test fun aBrokenNetworkFailsEverythingAndShowsWhatBroke() = runTest {

@@ -1,6 +1,8 @@
 package com.vysio.data.repository
 
+import com.vysio.data.model.ExamAnswer
 import com.vysio.data.model.ExamRun
+import kotlinx.serialization.json.boolean
 import com.vysio.di.ExamHistoryFile
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -19,12 +21,16 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
-/** One line of JSON per run, in the app's own storage. A broken line is skipped, not fatal. */
+/**
+ * One line of JSON per run, in the app's own storage. A broken line is skipped, not fatal.
+ * The last run's answers go in a second file next to it, one line each.
+ */
 class ExamHistoryRepositoryImpl @Inject constructor(
     @ExamHistoryFile private val file: File,
     @IoDispatcher private val io: CoroutineDispatcher,
 ) : ExamHistoryRepository {
     private val lock = Mutex()
+    private val answersFile get() = File(file.parentFile, "exam-last-run.jsonl")
 
     private suspend fun <T> onDisk(block: () -> T): T = lock.withLock { withContext(io) { block() } }
 
@@ -44,6 +50,37 @@ class ExamHistoryRepositoryImpl @Inject constructor(
     override suspend fun runs(): List<ExamRun> = onDisk {
         if (!file.exists()) emptyList()
         else file.readLines().filter { it.isNotBlank() }.mapNotNull { runCatching { parse(it) }.getOrNull() }
+    }
+
+    override suspend fun saveAnswers(answers: List<ExamAnswer>) {
+        val text = answers.joinToString("") { a ->
+            JsonObject(
+                mapOf(
+                    "question" to JsonPrimitive(a.question),
+                    "reply" to JsonPrimitive(a.reply),
+                    "answered" to JsonPrimitive(a.answered),
+                    "passed" to JsonPrimitive(a.passed),
+                    "why" to JsonPrimitive(a.why),
+                ),
+            ).toString() + "\n"
+        }
+        onDisk { answersFile.writeText(text) }
+    }
+
+    override suspend fun lastAnswers(): List<ExamAnswer> = onDisk {
+        if (!answersFile.exists()) emptyList()
+        else answersFile.readLines().filter { it.isNotBlank() }.mapNotNull { line ->
+            runCatching {
+                val o = Json.parseToJsonElement(line).jsonObject
+                ExamAnswer(
+                    question = o.getValue("question").jsonPrimitive.content,
+                    reply = o.getValue("reply").jsonPrimitive.content,
+                    answered = o.getValue("answered").jsonPrimitive.boolean,
+                    passed = o.getValue("passed").jsonPrimitive.boolean,
+                    why = o.getValue("why").jsonPrimitive.content,
+                )
+            }.getOrNull()
+        }
     }
 
     private fun parse(line: String): ExamRun {

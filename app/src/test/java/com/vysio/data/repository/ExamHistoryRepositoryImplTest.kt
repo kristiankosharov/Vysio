@@ -1,5 +1,6 @@
 package com.vysio.data.repository
 
+import com.vysio.data.model.ExamAnswer
 import com.vysio.data.model.ExamRun
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -34,5 +35,13 @@ class ExamHistoryRepositoryImplTest {
         file.writeText("not json\n\n")
         history.save(ExamRun("ok", 3, 1, 1, emptyList()))
         assertEquals(listOf("ok"), history.runs().map { it.label })
+    }
+
+    @Test fun theLastAnswersReplaceTheOnesBefore() = runTest {
+        assertTrue(history.lastAnswers().isEmpty())
+        history.saveAnswers(listOf(ExamAnswer("q1", "old", true, true, "Pass")))
+        val now = listOf(ExamAnswer("q1", "Rs 1,840\nsecond line", true, false, "Missing: x"), ExamAnswer("q2", "", false, true, "Said it's not"))
+        history.saveAnswers(now)
+        assertEquals(now, history.lastAnswers())
     }
 }

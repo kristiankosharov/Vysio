@@ -7,7 +7,10 @@ import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.Tool
+import com.vysio.data.ai.ANSWER_MODEL
+import com.vysio.data.ai.JudgeCaller
 import com.vysio.data.ai.ToolChatStarter
+import com.vysio.data.ai.verdictSchema
 import com.vysio.data.ai.answerSchema
 import com.vysio.data.ai.noteSchema
 import com.vysio.data.ai.notesAnswerInstruction
@@ -32,7 +35,7 @@ object AiModule {
     fun photoReaderModel(): GenerativeModel =
         Firebase.ai(backend = GenerativeBackend.googleAI())
             .generativeModel(
-                modelName = "gemini-3.5-flash-lite",
+                modelName = ANSWER_MODEL,
                 systemInstruction = content { text(photoReaderInstruction) },
                 generationConfig = generationConfig {
                     temperature = 0f // steady answers
@@ -48,7 +51,7 @@ object AiModule {
     fun buildNotesAnswerModel(instruction: String): GenerativeModel =
         Firebase.ai(backend = GenerativeBackend.googleAI())
             .generativeModel(
-                modelName = "gemini-3.5-flash-lite",
+                modelName = ANSWER_MODEL,
                 systemInstruction = content { text(instruction) },
                 generationConfig = generationConfig {
                     temperature = 0f
@@ -62,11 +65,34 @@ object AiModule {
     fun toolChatStarter(): ToolChatStarter = ToolChatStarter { tools, instruction ->
         Firebase.ai(backend = GenerativeBackend.googleAI())
             .generativeModel(
-                modelName = "gemini-3.5-flash-lite",
+                modelName = ANSWER_MODEL,
                 generationConfig = generationConfig { temperature = 0f },
                 tools = listOf(Tool.functionDeclarations(tools)),
                 systemInstruction = content { text(instruction) },
             )
             .startChat()
+    }
+
+    /** The exam's judge. One model per model name and rubric, built on first use. */
+    @Provides @Singleton
+    fun judgeCaller(): JudgeCaller {
+        val models = mutableMapOf<Pair<String, String>, GenerativeModel>()
+        return JudgeCaller { model, instruction, prompt ->
+            val judge = synchronized(models) {
+                models.getOrPut(model to instruction) {
+                    Firebase.ai(backend = GenerativeBackend.googleAI())
+                        .generativeModel(
+                            modelName = model,
+                            systemInstruction = content { text(instruction) },
+                            generationConfig = generationConfig {
+                                temperature = 0f
+                                responseMimeType = "application/json"
+                                responseSchema = verdictSchema
+                            },
+                        )
+                }
+            }
+            judge.generateContent(prompt).text.orEmpty()
+        }
     }
 }

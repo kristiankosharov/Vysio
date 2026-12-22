@@ -3,6 +3,8 @@ package com.vysio.di
 import android.content.Context
 import com.vysio.data.repository.ExamHistoryRepository
 import com.vysio.data.repository.ExamHistoryRepositoryImpl
+import com.vysio.data.repository.JudgeRepository
+import com.vysio.data.repository.JudgeRepositoryImpl
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -20,6 +22,7 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 abstract class ExamModule {
     @Binds @Singleton abstract fun history(impl: ExamHistoryRepositoryImpl): ExamHistoryRepository
+    @Binds @Singleton abstract fun judge(impl: JudgeRepositoryImpl): JudgeRepository
 
     companion object {
         @Provides @ExamHistoryFile
