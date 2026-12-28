@@ -38,11 +38,6 @@ fun SnapRoute(
     onOpenPhotoLab: () -> Unit,
     onOpenMeaningLab: () -> Unit,
     onOpenSearchTest: () -> Unit,
-    onOpenExam: () -> Unit,
-    onOpenAttackLab: () -> Unit,
-    onOpenCosts: () -> Unit,
-    onOpenHealth: () -> Unit,
-    onOpenThisWeek: () -> Unit,
     onOpenProduction: () -> Unit,
     vm: SnapViewModel = hiltViewModel()) {
     val context = LocalContext.current
@@ -85,11 +80,6 @@ fun SnapRoute(
                 onOpenPhotoLab = onOpenPhotoLab,
                 onOpenMeaningLab = onOpenMeaningLab,
                 onOpenSearchTest = onOpenSearchTest,
-                onOpenExam = onOpenExam,
-                onOpenAttackLab = onOpenAttackLab,
-                onOpenCosts = onOpenCosts,
-                onOpenHealth = onOpenHealth,
-                onOpenThisWeek = onOpenThisWeek,
                 onOpenProduction = onOpenProduction,
             )
             SnapUiState.Reading -> {

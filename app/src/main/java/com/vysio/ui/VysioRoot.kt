@@ -175,11 +175,6 @@ fun VysioRoot() {
                             onOpenPhotoLab = { open(Destination.PhotoLab) },
                             onOpenMeaningLab = { open(Destination.MeaningLab) },
                             onOpenSearchTest = { open(Destination.SearchTest) },
-                            onOpenExam = { open(Destination.Exam) },
-                            onOpenAttackLab = { open(Destination.AttackLab) },
-                            onOpenCosts = { open(Destination.Costs) },
-                            onOpenHealth = { open(Destination.Health) },
-                            onOpenThisWeek = { open(Destination.ThisWeek) },
                             onOpenProduction = { open(Destination.Production) },
                         )
                         Destination.Tasks -> TasksRoute()
