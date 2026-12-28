@@ -11,4 +11,6 @@ interface TaskRepository {
     /** Not done yet, soonest first. */
     suspend fun open(): List<Task>
     suspend fun setDone(id: Long, done: Boolean)
+    /** Gone for good, and its title is free again: next month's bill can be added. */
+    suspend fun delete(id: Long)
 }

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
@@ -23,6 +24,8 @@ class SessionStore:
         self._sessions: dict[str, SessionRecord] = {}
         self._lock = asyncio.Lock()
         self._join_locks: dict[str, asyncio.Lock] = {}
+        # Called with the channel of every session that ends or expires.
+        self.on_removed: list[Callable[[str], None]] = []
 
     async def put(self, record: SessionRecord) -> SessionRecord:
         async with self._lock:
@@ -44,8 +47,7 @@ class SessionStore:
 
     async def remove(self, channel_name: str) -> None:
         async with self._lock:
-            self._sessions.pop(channel_name, None)
-            self._join_locks.pop(channel_name, None)
+            self._remove_locked(channel_name)
 
     async def count(self) -> int:
         async with self._lock:
@@ -67,5 +69,10 @@ class SessionStore:
             if record.created_at_unix < cutoff
         ]
         for channel in expired:
-            self._sessions.pop(channel, None)
-            self._join_locks.pop(channel, None)
+            self._remove_locked(channel)
+
+    def _remove_locked(self, channel: str) -> None:
+        self._sessions.pop(channel, None)
+        self._join_locks.pop(channel, None)
+        for forget in self.on_removed:
+            forget(channel)

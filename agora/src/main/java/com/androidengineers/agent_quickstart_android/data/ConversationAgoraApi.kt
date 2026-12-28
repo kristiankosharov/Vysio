@@ -7,8 +7,6 @@ import com.androidengineers.agent_quickstart_android.model.BackendHealthResult
 import com.androidengineers.agent_quickstart_android.model.RenewalTokens
 import com.google.gson.annotations.SerializedName
 import java.io.IOException
-import java.util.concurrent.TimeUnit
-import okhttp3.OkHttpClient
 import org.json.JSONObject
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -22,13 +20,7 @@ class ConversationAgoraApi(
 ) {
     private val service: ConversationBackendService = Retrofit.Builder()
         .baseUrl(baseUrl.normalizeBaseUrl())
-        .client(
-            OkHttpClient.Builder()
-                .connectTimeout(NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .readTimeout(NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .writeTimeout(NETWORK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                .build()
-        )
+        .client(sharedHttpClient)
         .addConverterFactory(GsonConverterFactory.create())
         .build()
         .create(ConversationBackendService::class.java)
@@ -229,8 +221,4 @@ class ConversationAgoraApi(
     )
 
     private data class ActionResponse(val success: Boolean, val message: String)
-
-    private companion object {
-        const val NETWORK_TIMEOUT_SECONDS = 15L
-    }
 }

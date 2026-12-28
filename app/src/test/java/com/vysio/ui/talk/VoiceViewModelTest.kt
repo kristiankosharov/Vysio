@@ -1,9 +1,12 @@
 package com.vysio.ui.talk
 
 import androidx.appstate.transform.testing.TransformTestScope
-import com.vysio.data.model.Feature
 import androidx.appstate.transform.testing.transformTest
+import com.androidengineers.agent_quickstart_android.model.TranscriptSpeaker
+import com.androidengineers.agent_quickstart_android.model.TranscriptTurn
+import com.androidengineers.agent_quickstart_android.model.TranscriptTurnStatus
 import com.vysio.data.model.AnswerReply
+import com.vysio.data.model.Feature
 import com.vysio.data.model.ToolCall
 import com.vysio.data.repository.AnswerRepository
 import com.vysio.data.repository.LiveVoiceRepository
@@ -19,12 +22,10 @@ import com.vysio.testing.args
 import com.vysio.testing.fixedClock
 import com.vysio.ui.components.Approval
 import com.vysio.ui.conversation.Happened
-import com.androidengineers.agent_quickstart_android.model.TranscriptSpeaker
-import com.androidengineers.agent_quickstart_android.model.TranscriptTurn
-import com.androidengineers.agent_quickstart_android.model.TranscriptTurnStatus
 import com.vysio.ui.conversation.LiveLine
 import io.mockk.mockk
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -50,11 +51,12 @@ class VoiceViewModelTest {
         override suspend fun reachable(): Boolean { asked++; return up }
     }
 
-    private fun TransformTestScope.newViewModel() = VoiceViewModel(
+    private fun TransformTestScope.newViewModel(bridge: ((VoiceViewModel) -> (suspend (String) -> Unit))? = null) = VoiceViewModel(
         SearchNotesTool(AskNotesUseCase(mockk(), unused)), ListTasksTool(tasks), CreateTaskTool(tasks),
         SetReminderTool(reminders, fixedClock), consents, liveVoice,
         stateDispatcher = testDispatcher,
         scope = backgroundScope,
+        bridge = bridge,
     )
 
     private fun TransformTestScope.settle() { advanceUntilIdle(); advance() }
@@ -156,5 +158,35 @@ class VoiceViewModelTest {
 
     @Test fun onlyTheFourDay19ToolsAreOffered() = transformTest {
         assertEquals(listOf("searchNotes", "listTasks", "createTask", "setReminder"), newViewModel().runner.tools.map { it.name })
+    }
+
+    @Test fun theBridgeBelongsToTheSessionNotTheScreen() = transformTest {
+        val events = mutableListOf<String>()
+        val vm = newViewModel { model ->
+            { channel ->
+                events += "open $channel"
+                try {
+                    model.runner.run(ToolCall("createTask", args("title" to "Pay rent"), "1"))
+                    awaitCancellation()
+                } finally { events += "close $channel" }
+            }
+        }
+        vm.serve("a")
+        settle()
+        vm.serve("a") // the screen after a rotation: same session, same call, same card
+        settle()
+        assertEquals(listOf("open a"), events)
+        vm.answer(true)
+        settle()
+        assertEquals("Pay rent", tasks.saved.value.single().title)
+
+        vm.serve("b") // a new session
+        settle()
+        assertEquals(listOf("open a", "close a", "open b"), events)
+        assertTrue(vm.state.value.approval != null)
+        vm.sessionEnded()
+        settle()
+        assertEquals("close b", events.last())
+        assertNull(vm.state.value.approval) // no card is left from a session that's over
     }
 }

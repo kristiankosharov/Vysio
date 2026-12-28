@@ -27,6 +27,9 @@ class ToolRunner(val tools: List<VysioTool>, private val approve: suspend (tool:
         }
     }
 
+    /** Every result passes here on its way to a model, Gemini or the voice agent: note text leaves fenced. */
+    fun forModel(call: ToolCall, result: JsonObject): JsonObject = tools.find { it.name == call.name }?.forModel(result) ?: result
+
     private fun error(text: String) = buildJsonObject { put("error", text) }
 
     companion object {

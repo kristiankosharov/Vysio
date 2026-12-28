@@ -1,16 +1,18 @@
 package com.vysio.data.cost
 
-import com.vysio.testing.reply
-import com.vysio.testing.usage
 import com.google.firebase.ai.type.GenerateContentResponse
 import com.google.firebase.ai.type.UsageMetadata
 import com.vysio.data.ai.cost
-import com.vysio.testing.testToolkit
 import com.vysio.data.model.CallCost
+import com.vysio.data.model.DaySpend
 import com.vysio.data.model.Feature
 import com.vysio.data.model.OverBudget
 import com.vysio.data.model.Price
+import com.vysio.testing.FakeSpendStore
+import com.vysio.testing.reply
 import com.vysio.testing.testMeter
+import com.vysio.testing.testToolkit
+import com.vysio.testing.usage
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
@@ -57,7 +59,7 @@ class CostMeterTest {
         assertEquals(costOf(Feature.AGENT, "gemini-3.5-flash-lite", 1000, 400, 80).eur, cost.eur, 0.0)
     }
 
-    @Test fun theBudgetStopsUserFeaturesOnlyAndResetsTomorrow() {
+    @Test fun theBudgetStopsUserFeaturesOnlyAndResetsTomorrow() = runTest {
         var day = "2026-12-28"
         val meter = testMeter(limitEur = 0.02) { day }
         meter.check(Feature.ASK_NOTES) // nothing spent yet
@@ -69,8 +71,9 @@ class CostMeterTest {
         assertEquals(0.02, meter.spentToday(), 1e-9)
 
         listOf(Feature.ASK_NOTES, Feature.AGENT, Feature.SNAP).forEach { f ->
-            val e = assertThrows(OverBudget::class.java) { meter.check(f) }
-            assertEquals("You've used today's AI budget. It resets tomorrow.", e.message)
+            val e = runCatching { meter.check(f) }.exceptionOrNull()
+            assertTrue(e is OverBudget)
+            assertEquals("You've used today's AI budget. It resets tomorrow.", e!!.message)
         }
         meter.check(Feature.EXAM) // debug screens are never stopped
         meter.check(Feature.JUDGE)
@@ -110,5 +113,25 @@ class CostMeterTest {
         assertEquals(0.4, s.calls.cacheRate(), 1e-9) // 2,000 of 5,000 input tokens
         assertEquals(1, s.freeAnswers)
         assertEquals(0.0, emptyList<com.vysio.data.model.MeteredCall>().cacheRate(), 0.0)
+    }
+
+    @Test fun aRestartDoesNotGiveTheBudgetBack() = runTest {
+        val disk = FakeSpendStore()
+        val before = testMeter(limitEur = 0.02, store = disk)
+        before.record(call(Feature.AGENT, 0.015))
+        before.record(call(Feature.EXAM, 1.0)) // not the user's money: not kept
+        assertEquals(DaySpend("2026-12-28", 0.015), disk.saved)
+
+        var day = "2026-12-28"
+        val after = testMeter(limitEur = 0.02, store = disk) { day }
+        val shown = after.snapshot.first()
+        assertEquals(0.015, shown.spentOn(shown.today), 1e-9) // the screens show it too
+        after.check(Feature.AGENT)
+        after.record(call(Feature.AGENT, 0.005))
+        assertEquals(0.02, after.spentToday(), 1e-9) // counted once, not twice
+        assertTrue(runCatching { after.check(Feature.SNAP) }.exceptionOrNull() is OverBudget)
+
+        day = "2026-12-29"
+        after.check(Feature.SNAP) // yesterday's spend doesn't count
     }
 }

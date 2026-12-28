@@ -1,13 +1,8 @@
 package com.vysio.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -54,23 +49,20 @@ fun Modifier.enterAnimation(index: Int = 0, enabled: Boolean = true): Modifier {
     }
 }
 
-/** The app's backdrop: soft colour blobs drifting slowly. Only redraws; never recomposes. */
+/**
+ * The app's backdrop: soft colour blobs that drift into place once, then rest. It used to drift for ever, which
+ * redrew the whole window every frame. The blobs have their own layer, so while they move the screen isn't redrawn.
+ */
 @Composable
 fun AuroraBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val background = MaterialTheme.colorScheme.background
     val strength = if (background.luminance() < 0.5f) 0.34f else 0.22f
-    val drift = rememberInfiniteTransition(label = "aurora")
-    val a by drift.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(14_000, easing = LinearEasing), RepeatMode.Reverse), label = "a",
-    )
-    val b by drift.animateFloat(
-        0f, 1f, infiniteRepeatable(tween(19_000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b",
-    )
-    Box(
-        modifier
-            .fillMaxSize()
-            .background(background)
-            .drawBehind {
+    val drift = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { drift.animateTo(1f, tween(DRIFT_MS, easing = LinearOutSlowInEasing)) }
+    Box(modifier.fillMaxSize().background(background)) {
+        Box(
+            Modifier.fillMaxSize().graphicsLayer().drawBehind {
+                val d = drift.value
                 val w = size.width
                 val h = size.height
                 val m = maxOf(w, h)
@@ -81,11 +73,14 @@ fun AuroraBackground(modifier: Modifier = Modifier, content: @Composable BoxScop
                         radius, center,
                     )
                 }
-                blob(VysioColors.Lilac, w * (0.1f + 0.5f * a), h * (0.05f + 0.15f * b), m * 0.6f)
-                blob(VysioColors.Pink, w * (0.95f - 0.4f * b), h * (0.35f + 0.2f * a), m * 0.45f)
-                blob(VysioColors.Teal, w * (0.15f + 0.35f * b), h * (0.85f - 0.15f * a), m * 0.5f)
-                blob(VysioColors.Gold, w * (0.85f - 0.2f * a), h * (0.95f - 0.1f * b), m * 0.3f, strength * 0.8f)
+                blob(VysioColors.Lilac, w * (0.1f + 0.25f * d), h * (0.05f + 0.08f * d), m * 0.6f)
+                blob(VysioColors.Pink, w * (0.95f - 0.2f * d), h * (0.35f + 0.1f * d), m * 0.45f)
+                blob(VysioColors.Teal, w * (0.15f + 0.18f * d), h * (0.85f - 0.08f * d), m * 0.5f)
+                blob(VysioColors.Gold, w * (0.85f - 0.1f * d), h * (0.95f - 0.05f * d), m * 0.3f, strength * 0.8f)
             },
-        content = content,
-    )
+        )
+        content()
+    }
 }
+
+private const val DRIFT_MS = 4_000

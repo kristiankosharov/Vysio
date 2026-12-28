@@ -81,6 +81,19 @@ class AgoraConversationSessionManager(
     private var interruptRequestedTurnId: Long? = null
     private var lastInterruptRequestAtMs: Long = 0L
 
+    /** Counts sessions, so an event of the last one that arrives late is dropped. */
+    @Volatile
+    private var session = 0
+
+    /**
+     * Agora calls back on its own threads, but everything here, the transcript included, belongs to the main one.
+     * Events keep their order. Read what you need from the event before: Agora may reuse it.
+     */
+    private fun onMain(block: () -> Unit) {
+        val of = session
+        scope.launch { if (of == session) block() }
+    }
+
     init {
         scope.launch {
             audioSessionManager.snapshot.collectLatest { audioSnapshot ->
@@ -140,6 +153,7 @@ class AgoraConversationSessionManager(
     }
 
     fun disconnect(resetSnapshot: Boolean = true) {
+        session++
         joinDeferred?.cancel()
         joinDeferred = null
         transcriptAssembler.reset()
@@ -357,14 +371,8 @@ class AgoraConversationSessionManager(
     }
 
     private fun updateTranscript(payload: JSONObject) {
-        updateSnapshot { current ->
-            current.copy(
-                transcriptTurns = transcriptAssembler.handlePayload(
-                    payload = payload,
-                    localRtcUid = localRtcUid,
-                )
-            )
-        }
+        val turns = transcriptAssembler.handlePayload(payload = payload, localRtcUid = localRtcUid)
+        updateSnapshot { it.copy(transcriptTurns = turns) }
     }
 
     private fun updateAgentState(
@@ -462,6 +470,10 @@ class AgoraConversationSessionManager(
         } ?: return
 
         val payload = runCatching { JSONObject(rawPayload) }.getOrNull() ?: return
+        onMain { handlePayload(payload) }
+    }
+
+    private fun handlePayload(payload: JSONObject) {
         when (payload.optString("object")) {
             "user.transcription" -> {
                 val text = payload.optString("text")
@@ -525,11 +537,8 @@ class AgoraConversationSessionManager(
         val stateItems = event.stateItems
         val state = stateItems["state"] ?: return
         val turnId = stateItems["turn_id"]?.toLongOrNull()
-        updateAgentState(
-            rawState = state,
-            turnId = turnId,
-            timestampMillis = normalizeTimestampMs(event.getTimestamp()),
-        )
+        val timestampMillis = normalizeTimestampMs(event.getTimestamp())
+        onMain { updateAgentState(rawState = state, turnId = turnId, timestampMillis = timestampMillis) }
     }
 
     private fun String.toAgentConversationState(): AgentConversationState {
@@ -630,7 +639,7 @@ class AgoraConversationSessionManager(
     }
 
     private val rtcEventHandler = object : IRtcEngineEventHandler() {
-        override fun onJoinChannelSuccess(channel: String, uid: Int, elapsed: Int) {
+        override fun onJoinChannelSuccess(channel: String, uid: Int, elapsed: Int) = onMain {
             localRtcUid = uid
             joinDeferred?.complete(uid)
             joinDeferred = null
@@ -650,19 +659,19 @@ class AgoraConversationSessionManager(
             }
         }
 
-        override fun onUserJoined(uid: Int, elapsed: Int) {
+        override fun onUserJoined(uid: Int, elapsed: Int) = onMain {
             if (uid == currentAgentRtcUid) {
                 updateSnapshot { it.copy(isAgentRtcConnected = true) }
             }
         }
 
-        override fun onUserOffline(uid: Int, reason: Int) {
+        override fun onUserOffline(uid: Int, reason: Int) = onMain {
             if (uid == currentAgentRtcUid) {
                 updateSnapshot { it.copy(isAgentRtcConnected = false) }
             }
         }
 
-        override fun onConnectionStateChanged(state: Int, reason: Int) {
+        override fun onConnectionStateChanged(state: Int, reason: Int) = onMain {
             updateSnapshot {
                 it.copy(
                     rtcConnectionState = state,
@@ -682,7 +691,7 @@ class AgoraConversationSessionManager(
             }
         }
 
-        override fun onError(errorCode: Int) {
+        override fun onError(errorCode: Int) = onMain {
             addIssue(
                 source = "rtc",
                 code = errorCode.toString(),
@@ -690,7 +699,7 @@ class AgoraConversationSessionManager(
             )
         }
 
-        override fun onTokenPrivilegeWillExpire(token: String) {
+        override fun onTokenPrivilegeWillExpire(token: String) = onMain {
             renewTokens()
         }
     }
@@ -705,22 +714,22 @@ class AgoraConversationSessionManager(
         }
 
         override fun onLinkStateEvent(event: LinkStateEvent) {
-            updateSnapshot {
-                it.copy(
-                    rtmConnectionState = event.getCurrentState().name,
-                    rtmLinkState = event.getOperation().name,
-                )
-            }
-            when (event.getCurrentState()) {
-                RtmConstants.RtmLinkState.FAILED,
-                RtmConstants.RtmLinkState.DISCONNECTED,
-                -> addIssue(
-                    source = "rtm",
-                    code = event.getReasonCode().name,
-                    message = "RTM link ${event.getCurrentState().name.lowercase(Locale.ROOT)} (${event.getReasonCode().name}).",
-                )
+            val state = event.getCurrentState()
+            val operation = event.getOperation().name
+            val reason = event.getReasonCode().name
+            onMain {
+                updateSnapshot { it.copy(rtmConnectionState = state.name, rtmLinkState = operation) }
+                when (state) {
+                    RtmConstants.RtmLinkState.FAILED,
+                    RtmConstants.RtmLinkState.DISCONNECTED,
+                    -> addIssue(
+                        source = "rtm",
+                        code = reason,
+                        message = "RTM link ${state.name.lowercase(Locale.ROOT)} ($reason).",
+                    )
 
-                else -> Unit
+                    else -> Unit
+                }
             }
         }
     }

@@ -21,6 +21,7 @@ kover = "0.9.11"
 mockk = "1.14.11"
 litertlm = "0.20.1"
 work = "2.12.0"
+datastore = "1.1.7"
 serializationJson = "1.11.0"
 agoraRtc = "4.6.4"
 agoraRtm = "2.3.0"
@@ -51,6 +52,7 @@ androidx-appstate-transform = { module = "androidx.appstate.transform:transform"
 androidx-appstate-transform-testing = { module = "androidx.appstate.transform:transform-testing", version.ref = "appstate" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 litertlm-android = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
+androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }

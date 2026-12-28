@@ -27,6 +27,17 @@ interface Embedder {
     suspend fun close()
 }
 
+/** Runs [open]; if it throws, [close] frees what was already allocated, so a retry doesn't leak a native engine. */
+internal inline fun <T> T.openOrClose(open: (T) -> Unit, close: (T) -> Unit): T {
+    try {
+        open(this)
+    } catch (e: Throwable) {
+        runCatching { close(this) }
+        throw e
+    }
+    return this
+}
+
 /**
  * The embedding model, run on the phone by LiteRT-LM. The first call loads the model, so it is
  * slow; later calls are fast. The Mutex lets one request run at a time.
@@ -45,7 +56,7 @@ class LiteRtEmbedder(private val model: File, private val cacheDir: File) : Embe
             backend = Backend.CPU(),
             cacheDir = cacheDir.absolutePath,
         )
-    ).also { it.initialize(); engine = it }
+    ).openOrClose(open = { it.initialize() }, close = { it.close() }).also { engine = it }
 
     private suspend fun embed(input: String): FloatArray = withContext(Dispatchers.Default) {
         lock.withLock {

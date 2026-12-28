@@ -1,12 +1,17 @@
+import asyncio
 import json
+import time
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app import phone_tools
 from app.agora_client import AgoraClient, AgoraUpstreamError
 from app.config import Settings
 from app.main import create_app
+from app.session_store import SessionRecord, SessionStore
 
 
 class FakeAgoraClient:
@@ -230,3 +235,37 @@ def test_full_conversation_contract_and_idempotent_join():
             "requester_rtc_uid": 42,
             "requester_rtm_user_id": "42",
         }).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_phone_calls_are_forgotten_when_the_session_ends_or_after_a_while(monkeypatch):
+    monkeypatch.setattr(phone_tools, "KEEP_SECONDS", 0.05)
+    store = SessionStore(ttl_seconds=60)
+    router = phone_tools.phone_router(store)
+    app = FastAPI()
+    app.include_router(router)
+    transport = httpx.ASGITransport(app=app)
+
+    async def ask(client, channel, call_id):
+        """One tool call, answered by the phone, as Agora and the app would do it."""
+        body = {"id": call_id, "args": {}}
+        agent = asyncio.create_task(client.post(f"/v1/phone/{channel}/tools/searchNotes", json=body))
+        assert (await client.get(f"/v1/phone/{channel}/next")).json()["id"] == call_id
+        answer = {"id": call_id, "result": {"text": "Rent Rs 18000"}}
+        assert (await client.post(f"/v1/phone/{channel}/result", json=answer)).status_code == 200
+        assert (await agent).json() == {"text": "Rent Rs 18000"}
+        return answer
+
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        for channel in ("a", "b"):
+            await store.put(SessionRecord(channel, 42, "42", 2_000_000_000, int(time.time())))
+        kept = await ask(client, "a", "1")
+        assert (await client.post("/v1/phone/a/result", json=kept)).status_code == 200  # a repeat, still known
+        await asyncio.sleep(0.1)
+        assert (await client.post("/v1/phone/a/result", json=kept)).status_code == 404
+
+        monkeypatch.setattr(phone_tools, "KEEP_SECONDS", 60)
+        ended, other = await ask(client, "a", "2"), await ask(client, "b", "2")
+        await store.remove("a")
+        assert (await client.post("/v1/phone/a/result", json=ended)).status_code == 404
+        assert (await client.post("/v1/phone/b/result", json=other)).status_code == 200  # only that session's

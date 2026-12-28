@@ -64,4 +64,13 @@ class ModelFileEmbedderProviderTest {
         assertNull(provider.embedderOrNull())
         assertFalse(provider.isLoaded)
     }
+
+    @Test fun anEngineThatFailsToOpenIsClosed() {
+        val closed = mutableListOf<String>()
+        val failed = runCatching { "engine".openOrClose(open = { error("bad model") }, close = { closed += it; error("also bad") }) }
+        assertEquals("bad model", failed.exceptionOrNull()!!.message) // the real reason, not the close's
+        assertEquals(listOf("engine"), closed)
+        assertEquals("ok", "ok".openOrClose(open = {}, close = { closed += it }))
+        assertEquals(1, closed.size)
+    }
 }

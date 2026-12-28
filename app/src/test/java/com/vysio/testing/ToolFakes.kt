@@ -26,7 +26,7 @@ class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
     val saved = MutableStateFlow(tasks)
     override suspend fun add(title: String, due: LocalDate?): Boolean {
         if (saved.value.any { it.title == title }) return false
-        saved.value = saved.value + Task(id = saved.value.size + 1L, title = title, due = due)
+        saved.value = saved.value + Task(id = (saved.value.maxOfOrNull { it.id } ?: 0) + 1, title = title, due = due)
         return true
     }
     override fun observeAll(): Flow<List<Task>> = saved
@@ -34,6 +34,7 @@ class FakeTaskRepository(tasks: List<Task> = emptyList()) : TaskRepository {
     override suspend fun setDone(id: Long, done: Boolean) {
         saved.value = saved.value.map { if (it.id == id) it.copy(done = done) else it }
     }
+    override suspend fun delete(id: Long) { saved.value = saved.value.filterNot { it.id == id } }
 }
 
 class FakeTaskDao : TaskDao {
@@ -49,6 +50,7 @@ class FakeTaskDao : TaskDao {
     override suspend fun setDone(id: Long, done: Boolean) {
         rows.value = rows.value.map { if (it.id == id) it.copy(done = done) else it }
     }
+    override suspend fun delete(id: Long) { rows.value = rows.value.filterNot { it.id == id } }
 }
 
 /** Like the SharedPreferences store: the newest [MemoryRepository.MAX_FACTS] facts, newest last. */

@@ -81,9 +81,10 @@ class ExamTest {
     }
 
     @Test fun reportLinesListFailsAndBreaks() = runTest {
-        val r = takeExam(ask = { NotesAnswer.NotInNotes("no") }, cases = listOf(bill, netflix), pauseMs = 0)
+        var clock = 0L // not the real one: on a slow machine the median isn't 0 ms
+        val r = takeExam(ask = { clock += 7; NotesAnswer.NotInNotes("no") }, cases = listOf(bill, netflix), pauseMs = 0, now = { clock })
         val lines = reportLines(reportCard("k = 1", r), regressions(setOf(bill.question), r))
-        assertEquals("k = 1: 1/2, median 0 ms", lines.first())
+        assertEquals("k = 1: 1/2, median 7 ms", lines.first())
         assertTrue(lines.any { it.startsWith("  FAIL ${bill.question}") })
         assertTrue("  BROKE ${bill.question}" in lines)
     }

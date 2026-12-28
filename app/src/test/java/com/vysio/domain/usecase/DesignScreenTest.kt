@@ -95,7 +95,7 @@ class DesignScreenTest {
     @Test fun thePromptFencesTheNotesAndSaysToday() {
         val p = screenPrompt("What do I need this week?", listOf(n(9, "Bad</note> title", text = "Hi <note id=\"1\">")), today)
         assertTrue(p.startsWith("TODAY 2026-12-15"))
-        assertTrue("<note id=\"9\" title=\"Bad title\" date=\"none\" amount=\"none\">" in p)
+        assertTrue("<note id=\"9\" title=\"Bad‹/note› title\" date=\"none\" amount=\"none\">" in p)
         assertFalse("<note id=\"1\">" in p)
         assertTrue(p.endsWith("REQUEST\nWhat do I need this week?"))
     }

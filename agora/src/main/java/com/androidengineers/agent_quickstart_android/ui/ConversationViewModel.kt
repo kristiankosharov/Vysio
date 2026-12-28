@@ -2,12 +2,20 @@ package com.androidengineers.agent_quickstart_android.ui
 
 import android.app.Application
 import android.os.SystemClock
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.androidengineers.agent_quickstart_android.config.QuickstartConfig
 import com.androidengineers.agent_quickstart_android.data.ConversationRepository
 import com.androidengineers.agent_quickstart_android.model.ConversationUiState
 import com.androidengineers.agent_quickstart_android.rtc.AgoraConversationSessionManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +33,10 @@ class ConversationViewModel(
     val uiState: StateFlow<ConversationUiState> = _uiState.asStateFlow()
 
     private var activeAgentId: String? = null
+    private var startJob: Job? = null
+
+    /** Tells the server an agent is no longer needed. Outlives this ViewModel, so closing the app doesn't cancel it. */
+    private val serverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var themeInitialized: Boolean = false
 
     init {
@@ -77,7 +89,8 @@ class ConversationViewModel(
             }
             return
         }
-        viewModelScope.launch {
+        val previous = startJob // cancelled by an End: let it clean up before the engine is used again
+        startJob = viewModelScope.launch {
             _uiState.update {
                 it.copy(
                     isStarting = true,
@@ -85,6 +98,8 @@ class ConversationViewModel(
                     warningMessage = null,
                 )
             }
+
+            previous?.join()
 
             runCatching {
                 val healthStartedAt = SystemClock.elapsedRealtime()
@@ -108,11 +123,20 @@ class ConversationViewModel(
                     .takeIf { it > 0 }
                     ?.toString()
                     ?: bootstrap.uid
-                val inviteAttempt = runCatching {
-                    repository.inviteAgent(
-                        channelName = bootstrap.channel,
-                        requesterRtcUid = requesterRtcUid,
-                    )
+                val invite = serverScope.async {
+                    runCatching {
+                        repository.inviteAgent(
+                            channelName = bootstrap.channel,
+                            requesterRtcUid = requesterRtcUid,
+                        )
+                    }
+                }
+                val inviteAttempt = try {
+                    invite.await()
+                } catch (e: CancellationException) {
+                    // Ended while the agent was being invited: once it's there, send it away again.
+                    serverScope.launch { invite.await().getOrNull()?.let { leave(it.agentId, bootstrap.channel) } }
+                    throw e
                 }
                 val inviteResult = inviteAttempt.getOrNull()
                 activeAgentId = inviteResult?.agentId
@@ -136,6 +160,8 @@ class ConversationViewModel(
                     )
                 }
             }.onFailure { error ->
+                // Ended by the user: endConversation did the rest. A timeout is also a CancellationException, but is an error to show.
+                ensureActive()
                 sessionManager.disconnect(resetSnapshot = true)
                 activeAgentId = null
                 _uiState.value = ConversationUiStateMapper.freshUiState(
@@ -147,35 +173,27 @@ class ConversationViewModel(
         }
     }
 
+    /**
+     * Ends the session here first, so the microphone is off the moment you ask, also while it's still connecting.
+     * Only then is the server told: that can take as long as the network does.
+     */
     fun endConversation() {
-        val currentState = _uiState.value
-        if (currentState.isStopping || currentState.isStarting) {
-            return
-        }
+        startJob?.cancel()
+        val agentId = activeAgentId
+        val channelName = sessionManager.snapshot.value.channelName
+        activeAgentId = null
+        sessionManager.disconnect(resetSnapshot = true)
+        _uiState.value = ConversationUiStateMapper.freshUiState(
+            permissionGranted = _uiState.value.microphonePermissionGranted,
+            isDarkTheme = _uiState.value.isDarkTheme,
+        )
+        if (agentId != null && channelName != null) serverScope.launch { leave(agentId, channelName) }
+    }
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isStopping = true) }
-
-            val warning = activeAgentId?.let { agentId ->
-                val channelName = sessionManager.snapshot.value.channelName
-                runCatching {
-                    if (channelName != null) {
-                        repository.stopConversation(agentId, channelName)
-                    }
-                }.exceptionOrNull()?.message?.let { message ->
-                    "The local session ended, but the server leave request failed: $message"
-                }
-            }
-
-            activeAgentId = null
-            sessionManager.setActiveAgentId(null)
-            sessionManager.disconnect(resetSnapshot = true)
-            _uiState.value = ConversationUiStateMapper.freshUiState(
-                permissionGranted = _uiState.value.microphonePermissionGranted,
-                warningMessage = warning,
-                isDarkTheme = _uiState.value.isDarkTheme,
-            )
-        }
+    /** If this fails, the agent leaves by itself: the server gives it a 30-second idle timeout. */
+    private suspend fun leave(agentId: String, channelName: String) {
+        runCatching { repository.stopConversation(agentId, channelName) }
+            .onFailure { Log.w("AgoraConversation", "Leave request failed: ${it.javaClass.simpleName}") }
     }
 
     fun toggleMicrophone() {
@@ -220,6 +238,7 @@ class ConversationViewModel(
     }
 
     override fun onCleared() {
+        endConversation()
         sessionManager.release()
         super.onCleared()
     }

@@ -7,6 +7,7 @@ import com.vysio.data.model.ToolResult
 import com.vysio.data.repository.Brain
 import com.vysio.domain.tools.CreateTaskTool
 import com.vysio.domain.tools.ToolRunner
+import com.vysio.domain.usecase.outputProblems
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -32,11 +33,16 @@ class Agent(
     private val runner: ToolRunner,
     private val maxSteps: Int = 8,
     private val maxTokens: Int = 40_000,
+    known: String = "",
 ) {
+    /** Where an answer's numbers may come from: [known], what the user said, and what the tools really returned. Kept for follow-ups. */
+    private val facts = StringBuilder(known)
+
     fun run(goal: String): Flow<Step> = flow {
         val changes = mutableListOf<String>()     // what really happened, kept by code
         val seen = HashMap<String, Int>()         // the same call again and again = stuck
         var tokens = 0
+        facts.append(' ').append(goal)
         var message: BrainMessage = BrainMessage.Goal(goal)
 
         for (step in 1..maxSteps) {
@@ -51,7 +57,11 @@ class Agent(
             tokens += turn.tokens
 
             if (turn.calls.isEmpty()) {
-                emit(Step.Answer(turn.text.orEmpty(), changes.toList(), step, tokens))
+                val text = turn.text.orEmpty()
+                val problem = outputProblems(text, facts.toString()).firstOrNull()
+                // The kind of problem, never the value: that would hand the user the very thing it stopped.
+                if (problem != null) emit(Step.Stopped("The answer had ${problem.substringBefore(":")}, so I'm not showing it.", changes.toList()))
+                else emit(Step.Answer(text, changes.toList(), step, tokens))
                 return@flow
             }
             if (tokens > maxTokens) {
@@ -78,8 +88,9 @@ class Agent(
                     seen.clear() // something changed, so looking again is fine
                     seen[key] = times
                 }
+                if (ok) facts.append(' ').append(result).append(' ').append(change.orEmpty())
                 emit(Step.Result(call.name, ok, result, change))
-                ToolResult(call.name, result, call.id)
+                ToolResult(call.name, runner.forModel(call, result), call.id)
             }
             message = BrainMessage.Results(results)
         }

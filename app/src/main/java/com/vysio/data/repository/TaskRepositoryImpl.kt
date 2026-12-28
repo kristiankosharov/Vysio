@@ -18,4 +18,6 @@ class TaskRepositoryImpl @Inject constructor(private val dao: TaskDao) : TaskRep
     override suspend fun open(): List<Task> = dao.open().map { it.toTask() }
 
     override suspend fun setDone(id: Long, done: Boolean) = dao.setDone(id, done)
+
+    override suspend fun delete(id: Long) = dao.delete(id)
 }

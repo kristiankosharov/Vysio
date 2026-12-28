@@ -36,7 +36,7 @@ suspend fun observed(
 ): GenerateContentResponse {
     val finish = log.start(feature)
     val start = now()
-    fun done(outcome: Outcome, reply: GenerateContentResponse? = null, error: String? = null) {
+    suspend fun done(outcome: Outcome, reply: GenerateContentResponse? = null, error: String? = null) {
         val u = reply?.usageMetadata
         val cost = u?.cost(feature, model)
         val end = now()

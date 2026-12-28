@@ -36,7 +36,8 @@ class SetReminderTool @Inject constructor(
         val at = runCatching { LocalDateTime.parse(args.text("when")) }.getOrNull()
             ?: throw ToolError("when must look like 2026-12-18T09:00")
         val now = LocalDateTime.now(clock).withNano(0)
-        val wait = Duration.between(now, at)
+        // Real time between the two, in the phone's zone: over a clock change a day has 23 or 25 hours.
+        val wait = Duration.between(now.atZone(clock.zone), at.atZone(clock.zone))
         if (wait.isNegative) throw ToolError("$at is in the past. It is now $now.")
         if (wait.toDays() > 366) throw ToolError("$at is more than a year away. Check the date with the user.")
         reminders.schedule(message, at, wait)

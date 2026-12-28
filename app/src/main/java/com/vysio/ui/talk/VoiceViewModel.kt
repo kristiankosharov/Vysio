@@ -9,6 +9,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.androidengineers.agent_quickstart_android.config.QuickstartConfig
+import com.androidengineers.agent_quickstart_android.model.TranscriptSpeaker
+import com.androidengineers.agent_quickstart_android.model.TranscriptTurn
+import com.androidengineers.agent_quickstart_android.model.TranscriptTurnStatus
 import com.vysio.data.model.ToolCall
 import com.vysio.data.repository.LiveVoiceRepository
 import com.vysio.data.repository.VoiceConsentRepository
@@ -18,25 +22,24 @@ import com.vysio.domain.tools.ApprovalGate
 import com.vysio.domain.tools.CreateTaskTool
 import com.vysio.domain.tools.ListTasksTool
 import com.vysio.domain.tools.SearchNotesTool
+import com.vysio.domain.tools.SetReminderTool
 import com.vysio.domain.tools.Suspicion
+import com.vysio.domain.tools.ToolRunner
 import com.vysio.domain.tools.warningApprove
 import com.vysio.domain.tools.watchedBy
-import com.vysio.domain.tools.SetReminderTool
-import com.vysio.domain.tools.ToolRunner
 import com.vysio.ui.components.Approval
-import com.androidengineers.agent_quickstart_android.model.TranscriptSpeaker
-import com.androidengineers.agent_quickstart_android.model.TranscriptTurn
-import com.androidengineers.agent_quickstart_android.model.TranscriptTurnStatus
 import com.vysio.ui.conversation.Happened
 import com.vysio.ui.conversation.LiveLine
 import com.vysio.ui.conversation.happened
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
-import javax.inject.Inject
 
 /** [consent]: the answer to the Agora notice, null until chosen. [happened]: every tool the cloud agent ran here. */
 @Immutable
@@ -69,6 +72,7 @@ class VoiceViewModel internal constructor(
     private val liveVoice: LiveVoiceRepository,
     stateDispatcher: CoroutineDispatcher,
     scope: CoroutineScope,
+    bridge: ((VoiceViewModel) -> (suspend (channel: String) -> Unit))? = null, // tests pass a fake
 ) : ViewModel(scope) {
 
     @Inject constructor(
@@ -85,6 +89,21 @@ class VoiceViewModel internal constructor(
 
     /** What PhoneBridge runs the agent's calls through: nothing that changes things runs without Allow. */
     val runner = Suspicion().let { s -> ToolRunner(listOf(search.watchedBy(s), listTasks, createTask, setReminder), warningApprove(gate, s)) }
+
+    private val serveChannel by lazy { bridge?.invoke(this) ?: PhoneBridge(QuickstartConfig.backendBaseUrl, runner, ::ran)::serve }
+    private var serving: Job? = null
+    private var servedChannel: String? = null
+
+    /**
+     * Runs the cloud agent's tool calls on this phone while the session has a [channel]. Here and not in the screen:
+     * a rotation would cancel a call waiting for Allow, and the agent would never hear back.
+     */
+    fun serve(channel: String?) {
+        if (channel == servedChannel) return
+        servedChannel = channel
+        serving?.cancel()
+        serving = channel?.let { viewModelScope.launch { serveChannel(it) } }
+    }
 
     // Only written here, on the main thread.
     private var voice by mutableStateOf(VoiceState(consent = consents.answer()))
@@ -129,6 +148,7 @@ class VoiceViewModel internal constructor(
 
     /** The session is over: the chat has what it did, so the next one starts clean. */
     fun sessionEnded() {
+        serve(null)
         voice = voice.copy(happened = emptyList())
     }
 

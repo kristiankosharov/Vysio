@@ -56,4 +56,8 @@ class TasksViewModel internal constructor(
     fun setDone(id: Long, done: Boolean) {
         viewModelScope.launch { tasks.setDone(id, done) }
     }
+
+    fun delete(id: Long) {
+        viewModelScope.launch { tasks.delete(id) }
+    }
 }

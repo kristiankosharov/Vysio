@@ -3,6 +3,7 @@ package com.vysio.domain.usecase
 import com.vysio.data.model.EmbeddingOutcome
 import com.vysio.data.model.Probe
 import com.vysio.data.repository.EmbeddingRepositoryImpl
+import com.vysio.data.repository.NoteIndexRepository
 import com.vysio.data.repository.NoteIndexRepositoryImpl
 import com.vysio.domain.model.SearchMode
 import com.vysio.testing.FakeChunkDao
@@ -12,6 +13,11 @@ import com.vysio.testing.FakeIndexScheduler
 import com.vysio.testing.FakeNoteRepository
 import com.vysio.testing.FakeProbeRepository
 import com.vysio.testing.note
+import kotlin.coroutines.ContinuationInterceptor
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -122,5 +128,20 @@ class SearchUseCasesTest {
         indexNotes.soon()
         assertEquals(1, scheduler.requests)
         assertFalse(indexNotes.running().first())
+    }
+
+    @Test fun scoringRunsOnTheComputeDispatcher() = runTest {
+        index.catchUp()
+        var used = 0
+        val compute = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) { used++; block.run() }
+        }
+        var readOn: Any? = null
+        val watched = object : NoteIndexRepository by index {
+            override suspend fun chunks() = index.chunks().also { readOn = currentCoroutineContext()[ContinuationInterceptor] }
+        }
+        SearchNotesUseCase(watched, embeddings, notes, compute)("dentist", SearchMode.BOTH)
+        assertTrue(used > 0)
+        assertEquals(compute, readOn)
     }
 }

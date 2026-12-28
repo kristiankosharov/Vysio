@@ -45,7 +45,7 @@ class ProductionUseCase @Inject constructor(
         health.observeCalls().map { calls -> calls.takeIf { it.isNotEmpty() }?.let { health(it).p90Ms } },
         notes.observeAll().map { all -> all.count { it.demo } },
     ) { exam, attacks, meter, p90, demo ->
-        ProductionNumbers(exam, attacks, meter.calls.spentOn(meter.today), meter.dailyLimitEur, p90, demo)
+        ProductionNumbers(exam, attacks, meter.spentOn(meter.today), meter.dailyLimitEur, p90, demo)
     }
 
     /** Adds the demo notes once, marked as demo, then indexes them for search. */

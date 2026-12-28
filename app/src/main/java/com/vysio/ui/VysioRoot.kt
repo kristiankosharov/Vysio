@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,22 +32,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import com.vysio.ui.conversation.ConversationRoute
-import com.vysio.ui.components.AuroraBackground
-import com.vysio.ui.detail.NoteDetailRoute
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vysio.ui.attack.AttackLabRoute
+import com.vysio.ui.components.AuroraBackground
+import com.vysio.ui.conversation.ConversationRoute
 import com.vysio.ui.costs.CostsRoute
-import com.vysio.ui.health.HealthRoute
-import com.vysio.ui.production.ProductionLinks
-import com.vysio.ui.production.ProductionRoute
-import com.vysio.ui.week.ThisWeekRoute
+import com.vysio.ui.detail.NoteDetailRoute
 import com.vysio.ui.exam.ExamRoute
 import com.vysio.ui.experiment.ExperimentRoute
+import com.vysio.ui.health.HealthRoute
 import com.vysio.ui.meaning.MeaningLabRoute
 import com.vysio.ui.memory.MemoryRoute
+import com.vysio.ui.navigation.RouteScope
+import com.vysio.ui.navigation.RouteStores
 import com.vysio.ui.navigation.Tab
 import com.vysio.ui.navigation.TabStacks
 import com.vysio.ui.navigation.VysioBottomBar
+import com.vysio.ui.production.ProductionLinks
+import com.vysio.ui.production.ProductionRoute
 import com.vysio.ui.search.SearchRoute
 import com.vysio.ui.search.SearchTestRoute
 import com.vysio.ui.snap.SnapRoute
@@ -54,6 +57,7 @@ import com.vysio.ui.snap.SnapUiState
 import com.vysio.ui.snap.SnapViewModel
 import com.vysio.ui.tasks.TasksRoute
 import com.vysio.ui.tasks.TasksViewModel
+import com.vysio.ui.week.ThisWeekRoute
 import java.net.URLDecoder
 import java.net.URLEncoder
 
@@ -135,6 +139,7 @@ fun VysioRoot() {
     val open = { to: Destination -> go(nav.open(to.route()), true) }
     val select = { tab: Tab -> go(nav.select(tab), true) }
     val holder = rememberSaveableStateHolder()
+    val stores = viewModel<RouteStores>()
 
     // The same ViewModels the screens use: the bar hides while a photo is read or reviewed, and counts overdue tasks.
     val snap by hiltViewModel<SnapViewModel>().state
@@ -205,12 +210,18 @@ fun VysioRoot() {
                             ),
                         )
                         Destination.Memory -> MemoryRoute(onBack = { nav.back()?.let { go(it, false) } })
-                        is Destination.NoteDetail -> NoteDetailRoute(
-                            noteId = target.id,
-                            highlight = target.quote,
-                            onBack = { nav.back()?.let { go(it, false) } },
-                            onOpenNote = { open(Destination.NoteDetail(it)) },
-                        )
+                        is Destination.NoteDetail -> {
+                            // Once a note has slid away, drop the ViewModels of every note no longer open. A rotation keeps them.
+                            DisposableEffect(route) { onDispose { stores.keepOnly(TabStacks.restore(saved).routes) } }
+                            RouteScope(stores, route) {
+                                NoteDetailRoute(
+                                    noteId = target.id,
+                                    highlight = target.quote,
+                                    onBack = { nav.back()?.let { go(it, false) } },
+                                    onOpenNote = { open(Destination.NoteDetail(it)) },
+                                )
+                            }
+                        }
                     }
                 }
             }

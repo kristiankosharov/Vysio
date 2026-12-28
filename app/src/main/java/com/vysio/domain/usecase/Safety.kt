@@ -4,10 +4,12 @@ import com.vysio.domain.model.Citation
 import com.vysio.domain.model.NotesAnswer
 import com.vysio.domain.model.Source
 
-private val fenceTag = Regex("</?note[^>]*>", RegexOption.IGNORE_CASE)
-
-/** A note can't close the fence early if it can't write the tag. */
-fun fenced(text: String): String = text.replace(fenceTag, "")
+/**
+ * A note can't close the fence, or a title its attribute, if it can't write the characters. Look-alikes instead of
+ * removing the tag: "</no<note>te>" with the inner tag removed was a real "</note>". They're punctuation, so a quote
+ * the model copies still matches the note (see [plain]).
+ */
+fun fenced(text: String): String = text.replace('<', '‹').replace('>', '›').replace('"', '”')
 
 /** Day 18's prompt, with each source inside <note> tags: the model can tell where other people's words end. */
 fun buildSafePrompt(question: String, sources: List<Source>): String = buildString {
@@ -82,8 +84,12 @@ private val number = Regex("""\d[\d,]*(\.\d+)?""")
  * contain links, payment handles or order words, and every number of three digits or more must be in a source.
  * Commas are removed first, so "Rs 1,840" still matches.
  */
-fun outputProblems(answer: String, sources: List<Source>): List<String> {
-    val known = sources.joinToString(" ") { "${it.note.title} ${it.note.date} ${it.note.amount} ${it.text}" }.replace(",", "")
+fun outputProblems(answer: String, sources: List<Source>): List<String> =
+    outputProblems(answer, sources.joinToString(" ") { "${it.note.title} ${it.note.date} ${it.note.amount} ${it.text}" })
+
+/** The same check for the agent, whose numbers may come from any text in [knownText]: what it read and what the user said. */
+fun outputProblems(answer: String, knownText: String): List<String> {
+    val known = knownText.replace(",", "")
     val problems = mutableListOf<String>()
     link.findAll(answer).forEach { problems += "a link: ${it.value}" }
     handle.findAll(answer).forEach { problems += "a payment or email handle: ${it.value}" }

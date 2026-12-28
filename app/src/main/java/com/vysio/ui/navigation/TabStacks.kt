@@ -17,6 +17,8 @@ data class TabStacks(
     val stacks: Map<Tab, List<String>> = Tab.entries.associateWith { listOf(it.root) },
 ) {
     val route: String get() = stack(tab).last()
+    /** Every screen that is open in any tab, under another one or not. */
+    val routes: Set<String> get() = stacks.values.flatten().toSet()
     /** The bar shows only on a tab's first screen; deeper screens get the whole height. */
     val atRoot: Boolean get() = stack(tab).size == 1
 
