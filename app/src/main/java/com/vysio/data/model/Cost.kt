@@ -31,12 +31,17 @@ data class CallCost(
 /** A call as the meter keeps it: the [day] it counts for ("2026-12-28") and when it ended. */
 data class MeteredCall(val day: String, val at: Long, val cost: CallCost)
 
+/** What the user's features spent on one [day]. */
+data class DaySpend(val day: String, val eur: Double)
+
 /** Everything the meter knows, for the Costs screen. [freeAnswers] were served from Vysio's own cache. */
 data class MeterSnapshot(
     val calls: List<MeteredCall> = emptyList(),
     val freeAnswers: Int = 0,
     val dailyLimitEur: Double = 0.0,
     val today: String = "",
+    /** What was already spent when the app started, from disk. Its calls aren't in [calls]. */
+    val before: DaySpend? = null,
 )
 
 /** Thrown before a call that today's budget can't pay for. The message is shown to the user as it is. */

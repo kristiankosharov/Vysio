@@ -34,7 +34,7 @@ fun report(s: MeterSnapshot): CostReport {
     val paid = s.calls.filter { it.cost.feature in answerFeatures }
     val answers = paid.size + s.freeAnswers
     return CostReport(
-        spentToday = s.calls.spentOn(s.today),
+        spentToday = s.spentOn(s.today),
         dailyLimit = s.dailyLimitEur,
         features = s.calls.byFeature().map { (f, eur) -> FeatureSpend(f, eur, if (total > 0) eur / total else 0.0) },
         cacheRate = s.calls.cacheRate(),

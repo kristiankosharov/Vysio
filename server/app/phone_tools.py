@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from .session_store import SessionStore
 
 WAIT_SECONDS = 55  # shorter than Agora's 60, longer than the phone gets
+KEEP_SECONDS = 120  # then a call and its result, which holds note text, are forgotten
 
 
 @dataclass
@@ -38,6 +39,13 @@ def phone_router(store: SessionStore) -> APIRouter:
     queues: dict[str, asyncio.Queue[Call]] = {}
     calls: dict[tuple[str, str], Call] = {}
 
+    def forget_channel(channel: str) -> None:
+        queues.pop(channel, None)
+        for key in [k for k in calls if k[0] == channel]:
+            del calls[key]
+
+    store.on_removed.append(forget_channel)
+
     async def queue(channel: str) -> asyncio.Queue[Call]:
         if await store.get(channel) is None:
             raise HTTPException(404, "Unknown session")
@@ -51,6 +59,7 @@ def phone_router(store: SessionStore) -> APIRouter:
         if call is None:  # the same call twice still runs once
             call = calls[key] = Call(body.id, name, body.args, time.monotonic() + WAIT_SECONDS)
             q.put_nowait(call)
+            asyncio.get_running_loop().call_later(KEEP_SECONDS, calls.pop, key, None)
         try:
             return await asyncio.wait_for(asyncio.shield(call.result), WAIT_SECONDS)
         except asyncio.TimeoutError:

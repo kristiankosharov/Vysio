@@ -13,6 +13,8 @@ interface VysioTool {
     val declaration: ToolSpec             // what the model sees
     fun describe(args: Map<String, JsonElement>): String // what the user sees
     suspend fun run(args: Map<String, JsonElement>): JsonObject
+    /** What the model gets of a [result]. The screen keeps the original, so notes read as they were written. */
+    fun forModel(result: JsonObject): JsonObject = result
 }
 
 /** A message the model can read and act on, like "when must be in the future". */

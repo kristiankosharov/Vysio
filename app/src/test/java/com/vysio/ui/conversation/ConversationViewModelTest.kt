@@ -77,7 +77,7 @@ class ConversationViewModelTest {
     private fun TransformTestScope.newViewModel() = ConversationViewModel(
         NewAgentUseCase(
             assistant, memory, SearchNotesTool(AskNotesUseCase(mockk(), unused)), ListTasksTool(tasks),
-            CreateTaskTool(tasks), SetReminderTool(reminders, fixedClock), RememberTool(memory),
+            CreateTaskTool(tasks), SetReminderTool(reminders, fixedClock), RememberTool(memory), fixedClock,
         ),
         clock,
         stateDispatcher = testDispatcher,
@@ -97,7 +97,7 @@ class ConversationViewModelTest {
     private val ConversationViewModel.exchanges get() = state.value.items.filterIsInstance<Item.Exchange>()
 
     @Test fun feedbackIsSentOncePerAnswerWithItsReason() = transformTest {
-        script.addAll(listOf(says("Friday."), says("900 lev.")))
+        script.addAll(listOf(says("Friday."), says("It's in the rent note.")))
         val vm = newViewModel()
         vm.send("When is rent due?")
         settle()
@@ -117,7 +117,7 @@ class ConversationViewModelTest {
     }
 
     @Test fun aQuestionThenAFollowUpInTheSameChat() = transformTest {
-        script.addAll(listOf(says("Friday the 3rd."), says("It's 900 lev.")))
+        script.addAll(listOf(says("Friday the 3rd."), says("It's in the rent note.")))
         val vm = newViewModel()
         vm.send("  When is the rent due? ")
         settle()
@@ -126,7 +126,7 @@ class ConversationViewModelTest {
         val (first, second) = vm.exchanges
         assertEquals("When is the rent due?", first.said)
         assertEquals(Step.Answer("Friday the 3rd.", emptyList(), 1, 50), first.end)
-        assertEquals(Step.Answer("It's 900 lev.", emptyList(), 1, 50), second.end)
+        assertEquals(Step.Answer("It's in the rent note.", emptyList(), 1, 50), second.end)
         assertEquals(1, opened) // one chat: the follow-up knows what "how much" is about
         assertEquals(listOf(BrainMessage.Goal("When is the rent due?"), BrainMessage.Goal("How much?")), received)
         assertFalse(vm.state.value.running)

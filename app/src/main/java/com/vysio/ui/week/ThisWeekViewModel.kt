@@ -26,14 +26,16 @@ import com.vysio.domain.usecase.ScreenActionUseCase
 import com.vysio.ui.components.Approval
 import com.vysio.ui.components.FeedbackStage
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
+import kotlinx.coroutines.withContext
 
 /** Nothing asked yet, the model is designing, a designed screen, or the plain notes list instead. */
 sealed interface WeekPhase {
@@ -90,6 +92,7 @@ class ThisWeekViewModel internal constructor(
     private var message by mutableStateOf<String?>(null)
     private var feedback by mutableStateOf(FeedbackStage.NONE)
     private var job: Job? = null
+    private var actionJob: Job? = null
 
     val state: State<WeekState> = transform(
         initialValue = WeekState(),
@@ -125,13 +128,14 @@ class ThisWeekViewModel internal constructor(
         }
     }
 
-    /** Nothing happens until Allow. A note deleted since the screen was drawn: the button says so instead. */
+    /** Nothing happens until Allow. Another tap cancels the action still waiting and starts the new one. A note deleted since the screen was drawn: the button says so instead. */
     fun onAction(action: Block.Action) {
-        if (gate.pending.value != null) return
-        viewModelScope.launch {
+        actionJob?.cancel()
+        actionJob = viewModelScope.launch {
             val plan = actions.plan(action) ?: run { message = "That note changed. Ask again."; return@launch }
             val allowed = gate.ask(plan.question, if (plan.reminder) SetReminderTool.NAME else CreateTaskTool.NAME)
-            message = if (allowed) actions.run(action) else "Nothing was changed."
+            // Once allowed it finishes and says so, whatever is tapped next.
+            message = if (allowed) withContext(NonCancellable) { actions.run(action) } else "Nothing was changed."
         }
     }
 

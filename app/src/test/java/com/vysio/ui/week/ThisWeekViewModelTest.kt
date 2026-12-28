@@ -119,4 +119,20 @@ class ThisWeekViewModelTest {
         assertEquals(FeedbackStage.NONE, vm.state.value.feedback) // a new screen can be rated again
         assertEquals(3, weekSuggestions.size)
     }
+
+    @Test fun anotherTapCancelsTheActionWaitingAndStartsTheNewOne() = transformTest {
+        val vm = newViewModel()
+        vm.onAction(addRent)
+        vm.onAction(addRent) // a double tap
+        settle()
+        vm.onAction(Block.Action(ActionKind.REMIND_DAY_BEFORE, 1, "x"))
+        settle()
+        assertTrue(vm.state.value.approval!!.isReminder)
+        vm.answer(true)
+        settle()
+        assertNull(vm.state.value.approval)
+        assertTrue(tasks.saved.value.isEmpty()) // the replaced one never ran
+        assertEquals(1, reminders.scheduled.size)
+        assertEquals("Reminder set for 27 Dec, 9:00.", vm.state.value.message)
+    }
 }

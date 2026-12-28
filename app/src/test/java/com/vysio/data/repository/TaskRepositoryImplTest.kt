@@ -45,4 +45,13 @@ class TaskRepositoryImplTest {
         val task = Task(3, "Renew passport", LocalDate.of(2027, 1, 5), done = true)
         assertEquals(TaskEntity(3, "Renew passport", "2027-01-05", true), task.toEntity())
     }
+
+    @Test fun aDeletedTasksTitleIsFreeAgain() = runTest {
+        repo.add("Electricity bill", LocalDate.of(2026, 12, 18))
+        repo.setDone(1, true)
+        assertFalse(repo.add("Electricity bill", LocalDate.of(2027, 1, 18)))
+        repo.delete(1)
+        assertTrue(repo.add("Electricity bill", LocalDate.of(2027, 1, 18)))
+        assertEquals("2027-01-18", dao.rows.value.single().due)
+    }
 }

@@ -39,8 +39,7 @@ data class NoteDetailState(
 )
 
 /**
- * One per note (the screen keys it by id). It reads the note once rather than observing Room,
- * so a ViewModel left behind after going back holds no live query.
+ * One per open note (see RouteScope): cleared, with a search still running, once the note is closed.
  */
 @HiltViewModel
 class NoteDetailViewModel internal constructor(

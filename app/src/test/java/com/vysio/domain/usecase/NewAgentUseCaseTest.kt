@@ -50,7 +50,7 @@ class NewAgentUseCaseTest {
     private val useCase = NewAgentUseCase(
         assistant, memory,
         SearchNotesTool(AskNotesUseCase(mockk(), unused)),
-        ListTasksTool(tasks), CreateTaskTool(tasks), SetReminderTool(FakeReminderScheduler(), fixedClock), RememberTool(memory),
+        ListTasksTool(tasks), CreateTaskTool(tasks), SetReminderTool(FakeReminderScheduler(), fixedClock), RememberTool(memory), fixedClock,
     )
 
     @Test fun everyGoalGetsTheSixToolsAndWhatIsRemembered() {

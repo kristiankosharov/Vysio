@@ -3,8 +3,8 @@ package com.vysio.ui.components
 import android.graphics.ImageDecoder
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
@@ -35,19 +35,33 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.vysio.core.image.decodeScaled
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /** Decodes a saved photo off the main thread, already shrunk to [maxSide]. Null while loading or if missing. */
 @Composable
 fun rememberPhoto(path: String?, maxSide: Int): ImageBitmap? {
     val photo by produceState<ImageBitmap?>(null, path, maxSide) {
-        value = path?.let {
-            withContext(Dispatchers.IO) {
-                runCatching { decodeScaled(ImageDecoder.createSource(File(it)), maxSide).asImageBitmap() }.getOrNull()
-            }
-        }
+        value = path?.let { loadPhoto(it, maxSide) }
+    }
+    return photo
+}
+
+private suspend fun loadPhoto(path: String, maxSide: Int): ImageBitmap? = withContext(Dispatchers.IO) {
+    runCatching { decodeScaled(ImageDecoder.createSource(File(path)), maxSide).asImageBitmap() }.getOrNull()
+}
+
+private const val THUMBNAIL_SIDE = 200
+
+/** About 50 thumbnails of 200 x 200. */
+private val thumbnails = ThumbnailCache<ImageBitmap>(maxBytes = 8 * 1024 * 1024) { it.width * it.height * 4 }
+
+/** From memory if it was shown before, so scrolling back neither decodes again nor flickers. */
+@Composable
+private fun rememberThumbnail(path: String?): ImageBitmap? {
+    val photo by produceState(path?.let { thumbnails[it] }, path) {
+        value = path?.let { p -> thumbnails[p] ?: loadPhoto(p, THUMBNAIL_SIDE)?.also { thumbnails[p] = it } }
     }
     return photo
 }
@@ -55,7 +69,7 @@ fun rememberPhoto(path: String?, maxSide: Int): ImageBitmap? {
 /** A photo tile with a ring in the note's colours. Shows a sparkle until the photo has loaded, then fades it in. */
 @Composable
 fun Thumbnail(path: String?, accent: List<Color>, modifier: Modifier = Modifier) {
-    val photo = rememberPhoto(path, maxSide = 200)
+    val photo = rememberThumbnail(path)
     Box(
         modifier
             .size(64.dp)

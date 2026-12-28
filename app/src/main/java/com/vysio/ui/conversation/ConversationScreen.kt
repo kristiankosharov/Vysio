@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -85,26 +86,22 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.androidengineers.agent_quickstart_android.config.QuickstartConfig
 import com.androidengineers.agent_quickstart_android.ui.ConversationViewModel as AgoraSession
+import com.vysio.data.model.FeedbackReason
 import com.vysio.domain.agent.Step
 import com.vysio.ui.components.ApprovalCard
-import com.vysio.ui.components.GlassCard
 import com.vysio.ui.components.FeedbackRow
-import com.vysio.data.model.FeedbackReason
+import com.vysio.ui.components.GlassCard
 import com.vysio.ui.components.ModelMissingBanner
 import com.vysio.ui.components.VysioIcons
 import com.vysio.ui.components.enterAnimation
 import com.vysio.ui.components.pretty
 import com.vysio.ui.components.rememberAllow
 import com.vysio.ui.talk.MicChoice
-import com.vysio.ui.talk.PhoneBridge
 import com.vysio.ui.talk.VoiceViewModel
 import com.vysio.ui.talk.liveLines
 import com.vysio.ui.theme.VysioColors
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -160,11 +157,10 @@ fun ConversationRoute(
             }
         }
     }
-    val endButton = { session.endSoon(); endLive() }
+    val endButton = { session.endConversation(); endLive() }
 
     // The bridge runs the cloud agent's tool calls on this phone, for exactly as long as the session has a channel.
-    val bridge = remember { PhoneBridge(QuickstartConfig.backendBaseUrl, voice.runner, voice::ran) }
-    LaunchedEffect(agora.channelName) { agora.channelName?.let { bridge.serve(it) } }
+    LaunchedEffect(agora.channelName) { voice.serve(agora.channelName) }
     LaunchedEffect(agora.transcriptHistory, agora.liveTranscript) { vm.liveHeard(liveLines(agora.transcriptHistory, agora.liveTranscript)) }
     LaunchedEffect(tools.happened) { vm.liveRan(tools.happened) }
     // Agora ended it, or it couldn't start: the conversation says why.
@@ -212,14 +208,6 @@ fun ConversationRoute(
     )
 }
 
-/** Ends Agora's session, also one still connecting: Agora ignores an end while it starts. */
-private fun AgoraSession.endSoon() {
-    viewModelScope.launch {
-        uiState.first { !it.isStarting }
-        endConversation()
-    }
-}
-
 /** Day 26: the thumbs under each answer, by the exchange's id. */
 class FeedbackActions(
     val onUp: (Int) -> Unit = {},
@@ -264,7 +252,10 @@ fun ConversationScreen(
         is Item.Live -> last.lines.size + last.happened.size + (last.lines.lastOrNull()?.text?.length ?: 0) // grows as words come in
         else -> 0
     }
-    LaunchedEffect(state.items.size, progress) { if (state.items.isNotEmpty()) list.animateScrollToItem(state.items.size - 1) }
+    // A message shows from its top. A live session is one long item, so follow its newest line: the marker after it.
+    LaunchedEffect(state.items.size, progress) {
+        if (state.items.isNotEmpty()) list.animateScrollToItem(if (last is Item.Live) state.items.size else state.items.size - 1)
+    }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -303,6 +294,7 @@ fun ConversationScreen(
                                 }
                             }
                         }
+                        item(key = "end") { Spacer(Modifier.height(1.dp)) }
                     }
                 }
             }
@@ -431,14 +423,18 @@ private fun ExchangeView(e: Item.Exchange, onOpenNote: (Long, String) -> Unit, o
         if (e.plan.isNotEmpty()) PlanCard(e.plan)
         Steps(e.steps)
         if (e.end == null) LinearProgressIndicator(Modifier.fillMaxWidth().clip(CircleShape))
+        // Also after a stop: if the answer was held back, its notes are where to look.
+        val notesRead: @Composable () -> Unit = {
+            val sources = sourcesOf(e.steps)
+            if (sources.isNotEmpty()) {
+                Text("Notes I read:", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                sources.forEach { SourceRow(it) { onOpenNote(it.noteId, it.text) } }
+            }
+        }
         when (val end = e.end) {
             is Step.Answer -> {
                 ReplyBubble(end.text.ifBlank { NO_ANSWER })
-                val sources = sourcesOf(e.steps)
-                if (sources.isNotEmpty()) {
-                    Text("Notes I read:", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                    sources.forEach { SourceRow(it) { onOpenNote(it.noteId, it.text) } }
-                }
+                notesRead()
                 sentLine(piecesSent(e.steps))?.let { Small(it) }
                 if (end.changes.isNotEmpty()) Changes(end.changes, onOpenTasks)
                 if (end.steps > 1) Small(usageLine(end.steps, end.tokens))
@@ -446,6 +442,7 @@ private fun ExchangeView(e: Item.Exchange, onOpenNote: (Long, String) -> Unit, o
             }
             is Step.Stopped -> {
                 Amber("Stopped", end.why)
+                notesRead()
                 Changes(end.changes, onOpenTasks)
             }
             else -> Unit

@@ -4,13 +4,19 @@ import com.vysio.data.model.EmbeddingOutcome
 import com.vysio.data.model.ToolParam
 import com.vysio.data.model.ToolSpec
 import com.vysio.domain.usecase.AskNotesUseCase
+import com.vysio.domain.usecase.fenced
+import javax.inject.Inject
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import javax.inject.Inject
 
 /** A read tool, so it never asks. It wraps Day 18's gather(); when nothing is found it says so. */
 class SearchNotesTool @Inject constructor(private val notes: AskNotesUseCase) : VysioTool {
@@ -44,6 +50,17 @@ class SearchNotesTool @Inject constructor(private val notes: AskNotesUseCase) : 
             }
             if (sources.isEmpty()) put("message", "No matching notes.")
         }
+    }
+
+    /** Each piece goes inside <note> tags, as in buildSafePrompt: the model can tell where other people's words are. */
+    override fun forModel(result: JsonObject): JsonObject {
+        val pieces = result["results"] as? JsonArray ?: return result
+        val safe = pieces.map { piece ->
+            val o = piece.jsonObject
+            fun text(key: String) = fenced(o[key]?.jsonPrimitive?.contentOrNull.orEmpty())
+            JsonObject(o + mapOf("title" to JsonPrimitive(text("title")), "text" to JsonPrimitive("<note>\n${text("text")}\n</note>")))
+        }
+        return JsonObject(result + ("results" to JsonArray(safe)))
     }
 
     companion object { const val NAME = "searchNotes" }

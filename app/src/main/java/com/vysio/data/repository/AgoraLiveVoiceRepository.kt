@@ -10,12 +10,14 @@ import kotlin.time.Duration.Companion.milliseconds
 
 /** Asks the voice server's /health, and gives up quickly: the microphone falls back to Google speech instead. */
 class AgoraLiveVoiceRepository @Inject constructor() : LiveVoiceRepository {
+    private val server by lazy { ConversationRepository() }
+
     override val configured: Boolean get() = QuickstartConfig.isConfigured
 
     override suspend fun reachable(): Boolean {
         if (!configured) return false
         return try {
-            val status = withTimeoutOrNull(HEALTH_TIMEOUT_MS.milliseconds) { ConversationRepository().checkHealth().status }
+            val status = withTimeoutOrNull(HEALTH_TIMEOUT_MS.milliseconds) { server.checkHealth().status }
             if (status != "ok") Log.w(TAG, "Voice server not ready: ${status ?: "no answer in $HEALTH_TIMEOUT_MS ms"}")
             status == "ok"
         } catch (e: CancellationException) {

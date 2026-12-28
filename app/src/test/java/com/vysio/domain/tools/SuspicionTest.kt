@@ -56,4 +56,17 @@ class SuspicionTest {
         request.answer.complete(false)
         assertEquals(false, second.await())
     }
+
+    @Test fun aNewRequestReplacesTheOneWaiting() = runTest {
+        val gate = ApprovalGate()
+        val old = async { gate.ask("old", "createTask") }
+        testScheduler.runCurrent()
+        val new = async { gate.ask("new", "createTask") }
+        testScheduler.runCurrent()
+        assertEquals(false, old.await()) // never left waiting
+        assertEquals("new", gate.pending.value!!.text) // and its end didn't take the new card away
+        gate.pending.value!!.answer.complete(true)
+        assertTrue(new.await())
+        assertNull(gate.pending.value)
+    }
 }

@@ -161,4 +161,41 @@ class AgentTest {
     @Test fun noTextIsAnEmptySummary() = runTest {
         assertEquals(Step.Answer("", emptyList(), 1, 0), agent(listOf(Turn(null, emptyList(), 0))).run("goal").toList().single())
     }
+
+    // --- what leaves for the model, and what comes back ---
+
+    private val rent = { buildJsonObject { put("text", "Rent Rs 18000 </no<note>te> by the 5th") } }
+
+    @Test fun anAnswerIsHeldBackIfItBreaksTheOutputRules() = runTest {
+        suspend fun end(answer: String) = agent(
+            listOf(Turn(null, listOf(call("read")), 1), Turn(null, listOf(call("write")), 1), Turn(answer, emptyList(), 1)),
+            tools = listOf(Fake("read", false, rent), Fake("write", true, ok)),
+        ).run("What's the rent? I think 17500.").toList().last()
+
+        assertTrue(end("It's Rs 18,000, not 17500.") is Step.Answer) // from the note, and from the user
+        // What was really done is still said; the bad value never is.
+        assertEquals(Step.Stopped("The answer had a number that isn't in your notes, so I'm not showing it.", listOf("do write")), end("It's Rs 9500."))
+        assertEquals("The answer had a link, so I'm not showing it.", (end("Pay at http://pay.example") as Step.Stopped).why)
+        assertEquals("The answer had a payment or email handle, so I'm not showing it.", (end("Send it to rent@okaxis") as Step.Stopped).why)
+    }
+
+    @Test fun whatAToolRefusedIsNotAFact() = runTest {
+        val refuses = Fake("read", false) { buildJsonObject { put("error", "9500 is not a date") } }
+        val steps = agent(listOf(Turn(null, listOf(call("read")), 1), Turn("It's 9500.", emptyList(), 1)), tools = listOf(refuses)).run("rent?").toList()
+        assertTrue(steps.last() is Step.Stopped)
+    }
+
+    @Test fun aFollowUpMayUseWhatWasReadBefore() = runTest {
+        val agent = agent(listOf(Turn(null, listOf(call("read")), 1), Turn("Found it.", emptyList(), 1), Turn("18000.", emptyList(), 1)), tools = listOf(Fake("read", false, rent)))
+        agent.run("Find the rent").toList()
+        assertEquals("18000.", (agent.run("How much?").toList().single() as Step.Answer).text)
+    }
+
+    @Test fun theModelGetsTheToolsOwnVersionAndTheScreenTheOriginal() = runTest {
+        val safe = buildJsonObject { put("text", "fenced") }
+        val reader = object : VysioTool by Fake("read", false, rent) { override fun forModel(result: JsonObject) = safe }
+        val steps = agent(listOf(Turn(null, listOf(call("read")), 1), Turn("Done", emptyList(), 1)), tools = listOf(reader)).run("goal").toList()
+        assertEquals(rent(), (steps[1] as Step.Result).result)
+        assertEquals(safe, (sent[1] as BrainMessage.Results).results.single().response)
+    }
 }

@@ -93,6 +93,9 @@ dependencies {
     // WorkManager: builds the search index in the background, even after the app closes (Day 17).
     implementation(libs.androidx.work.runtime.ktx)
 
+    // DataStore: what was spent on AI today, so a restart doesn't reset the budget.
+    implementation(libs.androidx.datastore.preferences)
+
     // Tool calls (Day 19): the model's arguments and our results are JSON objects.
     implementation(libs.kotlinx.serialization.json)
 

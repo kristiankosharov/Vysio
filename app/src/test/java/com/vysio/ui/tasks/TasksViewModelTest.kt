@@ -42,4 +42,12 @@ class TasksViewModelTest {
         assertEquals("3 to do · 1 overdue", tasksSummary(listOf(TaskRow(late, true), TaskRow(soon, false), TaskRow(someday, false))))
         assertEquals("1 to do", tasksSummary(listOf(TaskRow(soon, false), TaskRow(someday.copy(done = true), false))))
     }
+
+    @Test fun aSwipedTaskIsGone() = transformTest {
+        val vm = newViewModel()
+        settle()
+        vm.delete(1)
+        settle()
+        assertEquals(listOf(soon, someday), vm.state.value.rows!!.map { it.task })
+    }
 }
