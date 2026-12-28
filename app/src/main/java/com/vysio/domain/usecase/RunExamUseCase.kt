@@ -4,6 +4,7 @@ import com.vysio.data.exam.ExamNotebook
 import com.vysio.data.model.EmbeddingOutcome
 import com.vysio.data.model.ExamAnswer
 import com.vysio.data.model.ExamRun
+import com.vysio.data.model.Feature
 import com.vysio.data.repository.AnswerRepository
 import com.vysio.data.repository.EmbeddingRepository
 import com.vysio.data.repository.ExamHistoryRepository
@@ -36,7 +37,7 @@ class RunExamUseCase @Inject constructor(
             is EmbeddingOutcome.ModelMissing -> return opened
             is EmbeddingOutcome.Failed -> return opened
         }
-        val ask = AskNotesUseCase(SearchNotesUseCase(book.index, embeddings, book.notes), answers)
+        val ask = AskNotesUseCase(SearchNotesUseCase(book.index, embeddings, book.notes), answers, Feature.EXAM)
         val results = takeExam(ask = { ask(it) }, cases = cases, pauseMs = pauseMs, now = now, onProgress = onProgress)
         val broken = regressions(history.lastPassed(), results)
         val card = reportCard(label, results)

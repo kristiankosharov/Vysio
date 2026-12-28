@@ -174,6 +174,7 @@ fun failureLine(error: AnswerError): String = when (error) {
     AnswerError.BLOCKED -> "Gemini wouldn't answer this one."
     AnswerError.SERVICE -> "Gemini had a problem."
     AnswerError.GARBLED -> "Gemini's answer came back garbled."
+    AnswerError.BUDGET -> "You've used today's AI budget. It resets tomorrow."
 }
 
 /** One line of what a live session did. [failed] lines say why, so a spoken "done" can be checked. */

@@ -40,6 +40,7 @@ fun SnapRoute(
     onOpenSearchTest: () -> Unit,
     onOpenExam: () -> Unit,
     onOpenAttackLab: () -> Unit,
+    onOpenCosts: () -> Unit,
     vm: SnapViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val state by vm.state
@@ -83,6 +84,7 @@ fun SnapRoute(
                 onOpenSearchTest = onOpenSearchTest,
                 onOpenExam = onOpenExam,
                 onOpenAttackLab = onOpenAttackLab,
+                onOpenCosts = onOpenCosts,
             )
             SnapUiState.Reading -> {
                 BackHandler(onBack = vm::close)

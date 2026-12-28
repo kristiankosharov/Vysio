@@ -8,6 +8,7 @@ import com.google.firebase.ai.type.QuotaExceededException
 import com.vysio.data.ai.GeminiPhotoReader
 import com.vysio.data.ai.parseNote
 import com.vysio.data.photo.PhotoStorage
+import com.vysio.data.model.OverBudget
 import com.vysio.data.model.PhotoError
 import com.vysio.data.model.PhotoReading
 import kotlinx.coroutines.CancellationException
@@ -44,6 +45,7 @@ class PhotoRepositoryImpl @Inject constructor(
 
 /** Firebase and platform exceptions stop here; the domain only sees PhotoError. */
 internal fun Throwable.toPhotoError(): PhotoError = when (this) {
+    is OverBudget -> PhotoError.BUDGET
     is ImageDecoder.DecodeException -> PhotoError.NOT_A_PHOTO
     is FileNotFoundException, is SecurityException -> PhotoError.CANT_OPEN
     is QuotaExceededException -> PhotoError.QUOTA

@@ -99,8 +99,9 @@ fun NotesScreen(
     onOpenSearchTest: () -> Unit,
     onOpenExam: () -> Unit,
     onOpenAttackLab: () -> Unit,
+    onOpenCosts: () -> Unit,
 ) {
-    val more = MoreActions(onOpenMemory, onOpenPhotoLab, onOpenMeaningLab, onOpenSearchTest, onOpenExam, onOpenAttackLab)
+    val more = MoreActions(onOpenMemory, onOpenPhotoLab, onOpenMeaningLab, onOpenSearchTest, onOpenExam, onOpenAttackLab, onOpenCosts)
     // Cards stagger in the first time they're shown, not every time they scroll back into view.
     val seen = remember { mutableSetOf<Long>() }
 
@@ -252,6 +253,7 @@ private class MoreActions(
     val onOpenSearchTest: () -> Unit,
     val onOpenExam: () -> Unit,
     val onOpenAttackLab: () -> Unit,
+    val onOpenCosts: () -> Unit,
 )
 
 /** Top right: Memory, notification settings, and the labs. */
@@ -290,6 +292,7 @@ private fun MoreMenu(actions: MoreActions, modifier: Modifier = Modifier) {
             // The exam calls Gemini 20 times: a debug build only.
             if (BuildConfig.DEBUG) MenuItem("Exam", VysioIcons.Science, listOf(VysioColors.Gold, VysioColors.Coral), close, actions.onOpenExam)
             if (BuildConfig.DEBUG) MenuItem("Attack lab", VysioIcons.Warning, listOf(VysioColors.Coral, VysioColors.Pink), close, actions.onOpenAttackLab)
+            if (BuildConfig.DEBUG) MenuItem("Costs", VysioIcons.Euro, listOf(VysioColors.Teal, VysioColors.Gold), close, actions.onOpenCosts)
         }
     }
 }

@@ -19,7 +19,7 @@ class SourcesTextTest {
     private fun ran(tool: String, result: JsonObject) = Step.Result(tool, "error" !in result, result)
 
     @Test fun failureLines() {
-        assertEquals(5, AnswerError.entries.map(::failureLine).toSet().size)
+        assertEquals(6, AnswerError.entries.map(::failureLine).toSet().size)
         assertEquals("Couldn't reach Gemini. Check your connection.", failureLine(AnswerError.OFFLINE))
     }
 

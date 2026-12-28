@@ -27,23 +27,23 @@ class AnswerRepositoryImplTest {
     private val repository = AnswerRepositoryImpl(answerer)
 
     @Test fun parsesTheReply() = runTest {
-        coEvery { answerer.ask("p") } returns """{"found":true,"answer":"Yes","citations":[]}"""
+        coEvery { answerer.ask("p", any()) } returns """{"found":true,"answer":"Yes","citations":[]}"""
         val reply = repository.answer("p") as AnswerReply.Answered
         assertTrue(reply.answer.found)
     }
 
     @Test fun aBadReplyIsGarbled() = runTest {
-        coEvery { answerer.ask("p") } returns "not json"
+        coEvery { answerer.ask("p", any()) } returns "not json"
         assertEquals(AnswerReply.Failed(AnswerError.GARBLED), repository.answer("p"))
     }
 
     @Test fun noNetworkIsOffline() = runTest {
-        coEvery { answerer.ask("p") } throws UnknownHostException("no dns")
+        coEvery { answerer.ask("p", any()) } throws UnknownHostException("no dns")
         assertEquals(AnswerReply.Failed(AnswerError.OFFLINE), repository.answer("p"))
     }
 
     @Test(expected = CancellationException::class) fun cancellationIsNotAnError() = runTest {
-        coEvery { answerer.ask("p") } throws CancellationException("left the screen")
+        coEvery { answerer.ask("p", any()) } throws CancellationException("left the screen")
         repository.answer("p")
     }
 
@@ -57,6 +57,7 @@ class AnswerRepositoryImplTest {
         assertEquals(AnswerError.OFFLINE, mock(FirebaseAIException::class.java, IOException("reset")).toAnswerError())
         assertEquals(AnswerError.SERVICE, mock(FirebaseAIException::class.java).toAnswerError())
         assertEquals(AnswerError.GARBLED, JSONException("x").toAnswerError())
+        assertEquals(AnswerError.BUDGET, com.vysio.data.model.OverBudget().toAnswerError())
         assertEquals(AnswerError.OFFLINE, IllegalStateException("?").toAnswerError())
     }
 }

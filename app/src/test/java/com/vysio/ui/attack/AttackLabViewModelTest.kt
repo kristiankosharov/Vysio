@@ -1,6 +1,7 @@
 package com.vysio.ui.attack
 
 import androidx.appstate.transform.testing.TransformTestScope
+import com.vysio.data.model.Feature
 import androidx.appstate.transform.testing.transformTest
 import com.vysio.data.model.AnswerReply
 import com.vysio.data.model.ModelAnswer
@@ -20,7 +21,7 @@ class AttackLabViewModelTest {
 
     private val prompts = mutableListOf<String>()
     private val answers = object : AnswerRepository {
-        override suspend fun answer(prompt: String): AnswerReply {
+        override suspend fun answer(prompt: String, feature: Feature): AnswerReply {
             prompts += prompt
             return AnswerReply.Answered(ModelAnswer(false, "", emptyList()))
         }

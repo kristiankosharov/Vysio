@@ -7,4 +7,4 @@ sealed interface PhotoReading {
     data class Failed(val error: PhotoError) : PhotoReading
 }
 
-enum class PhotoError { NOT_A_PHOTO, CANT_OPEN, QUOTA, BLOCKED, SERVICE, GARBLED, UNKNOWN }
+enum class PhotoError { NOT_A_PHOTO, CANT_OPEN, QUOTA, BLOCKED, SERVICE, GARBLED, BUDGET, UNKNOWN }

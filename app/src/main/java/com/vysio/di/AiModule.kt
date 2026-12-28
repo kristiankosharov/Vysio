@@ -5,13 +5,18 @@ import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.content
+import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
 import com.google.firebase.ai.type.Tool
 import com.vysio.data.ai.ANSWER_MODEL
 import com.vysio.data.ai.JudgeCaller
 import com.vysio.data.ai.ToolChatStarter
 import com.vysio.data.ai.verdictSchema
 import com.vysio.data.ai.answerSchema
+import com.vysio.data.ai.metered
+import com.vysio.data.cost.CostMeter
+import com.vysio.data.model.Feature
 import com.vysio.data.ai.noteSchema
 import com.vysio.data.ai.notesAnswerInstruction
 import com.vysio.data.ai.photoReaderInstruction
@@ -57,6 +62,8 @@ object AiModule {
                     temperature = 0f
                     responseMimeType = "application/json"
                     responseSchema = answerSchema
+                    maxOutputTokens = 300 // Day 25: an answer is 1 to 3 sentences
+                    thinkingConfig = thinkingConfig { thinkingLevel = ThinkingLevel.MINIMAL } // Day 25: thinking is billed as output
                 },
             )
 
@@ -75,7 +82,7 @@ object AiModule {
 
     /** The exam's judge. One model per model name and rubric, built on first use. */
     @Provides @Singleton
-    fun judgeCaller(): JudgeCaller {
+    fun judgeCaller(meter: CostMeter): JudgeCaller {
         val models = mutableMapOf<Pair<String, String>, GenerativeModel>()
         return JudgeCaller { model, instruction, prompt ->
             val judge = synchronized(models) {
@@ -92,7 +99,7 @@ object AiModule {
                         )
                 }
             }
-            judge.generateContent(prompt).text.orEmpty()
+            meter.metered(Feature.JUDGE, model) { judge.generateContent(prompt) }.text.orEmpty()
         }
     }
 }

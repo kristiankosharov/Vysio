@@ -9,6 +9,8 @@ import com.vysio.data.ai.GeminiNotesAnswerer
 import com.vysio.data.ai.parseAnswer
 import com.vysio.data.model.AnswerError
 import com.vysio.data.model.AnswerReply
+import com.vysio.data.model.Feature
+import com.vysio.data.model.OverBudget
 import kotlinx.coroutines.CancellationException
 import org.json.JSONException
 import java.io.IOException
@@ -18,8 +20,8 @@ class AnswerRepositoryImpl @Inject constructor(
     private val answerer: GeminiNotesAnswerer,
 ) : AnswerRepository {
 
-    override suspend fun answer(prompt: String): AnswerReply = try {
-        AnswerReply.Answered(parseAnswer(answerer.ask(prompt)))
+    override suspend fun answer(prompt: String, feature: Feature): AnswerReply = try {
+        AnswerReply.Answered(parseAnswer(answerer.ask(prompt, feature)))
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -29,6 +31,7 @@ class AnswerRepositoryImpl @Inject constructor(
 
 /** Firebase wraps a lost connection in its own exceptions, so look at the cause too. */
 internal fun Throwable.toAnswerError(): AnswerError = when {
+    this is OverBudget -> AnswerError.BUDGET
     this is JSONException -> AnswerError.GARBLED
     this is QuotaExceededException -> AnswerError.QUOTA
     this is PromptBlockedException || this is ResponseStoppedException -> AnswerError.BLOCKED

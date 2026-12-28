@@ -1,6 +1,7 @@
 package com.vysio.data.repository
 
 import com.google.firebase.ai.Chat
+import com.vysio.testing.testMeter
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.FunctionCallPart
 import com.google.firebase.ai.type.FunctionDeclaration
@@ -38,6 +39,7 @@ class AssistantRepositoryImplTest {
     private val repo = AssistantRepositoryImpl(
         ToolChatStarter { tools, rules -> declarations = tools; instruction = rules; chat },
         fixedClock,
+        testMeter(),
     )
     private val specs = listOf(
         ToolSpec("createTask", "Add one task", listOf(ToolParam("title", "What"), ToolParam("due", "When", optional = true))),
@@ -74,7 +76,7 @@ class AssistantRepositoryImplTest {
     @Test fun theBrainSendsTheGoalThenTheResultsAndCountsTokens() = runTest {
         val args = mapOf("title" to JsonPrimitive("Pay rent"))
         val call = response(null, listOf(FunctionCallPart("createTask", args, "c1")))
-        every { call.usageMetadata } returns mockk { every { totalTokenCount } returns 120 }
+        every { call.usageMetadata } returns mockk(relaxed = true) { every { totalTokenCount } returns 120 }
         val done = response("Added it.")
         every { done.usageMetadata } returns null
         coEvery { chat.sendMessage("Plan my week") } returns call

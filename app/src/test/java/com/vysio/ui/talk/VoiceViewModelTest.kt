@@ -1,6 +1,7 @@
 package com.vysio.ui.talk
 
 import androidx.appstate.transform.testing.TransformTestScope
+import com.vysio.data.model.Feature
 import androidx.appstate.transform.testing.transformTest
 import com.vysio.data.model.AnswerReply
 import com.vysio.data.model.ToolCall
@@ -35,7 +36,7 @@ import org.junit.Test
 class VoiceViewModelTest {
     private val tasks = FakeTaskRepository()
     private val reminders = FakeReminderScheduler()
-    private val unused = object : AnswerRepository { override suspend fun answer(prompt: String): AnswerReply = error("not asked") }
+    private val unused = object : AnswerRepository { override suspend fun answer(prompt: String, feature: Feature): AnswerReply = error("not asked") }
     private val consents = object : VoiceConsentRepository {
         var saved: Boolean? = null
         override fun answer() = saved

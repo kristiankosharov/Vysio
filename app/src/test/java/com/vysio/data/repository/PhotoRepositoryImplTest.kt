@@ -9,6 +9,7 @@ import com.google.firebase.ai.type.PromptBlockedException
 import com.google.firebase.ai.type.QuotaExceededException
 import com.vysio.data.ai.GeminiPhotoReader
 import com.vysio.data.model.NoteKind
+import com.vysio.data.model.OverBudget
 import com.vysio.data.model.PhotoError
 import com.vysio.data.model.PhotoReading
 import com.vysio.data.photo.PhotoStorage
@@ -105,6 +106,7 @@ class PhotoRepositoryImplTest {
             mockk<PromptBlockedException>() to PhotoError.BLOCKED,
             mockk<FirebaseAIException>() to PhotoError.SERVICE,
             JSONException("bad") to PhotoError.GARBLED,
+            OverBudget() to PhotoError.BUDGET,
             IllegalStateException() to PhotoError.UNKNOWN,
         )
         cases.forEach { (error, expected) -> assertEquals(error.javaClass.name, expected, error.toPhotoError()) }

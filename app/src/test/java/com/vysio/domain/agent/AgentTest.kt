@@ -115,6 +115,10 @@ class AgentTest {
             assertEquals("Couldn't reach the model: $words", end.why)
             assertEquals(listOf("do write"), end.changes) // airplane mode halfway: what was done is still said
         }
+        n = 0
+        val agent = Agent({ if (n++ == 0) turns[0] else throw BrainError(AnswerError.BUDGET) }, ToolRunner(listOf(Fake("write", true, ok))) { _, _ -> true })
+        val end = agent.run("goal").toList().last() as Step.Stopped
+        assertEquals("You've used today's AI budget. It resets tomorrow.", end.why) // said kindly, not as a failure
     }
 
     @Test fun stopsAtTheStepLimit() = runTest {

@@ -1,6 +1,7 @@
 package com.vysio.domain.usecase
 
 import com.vysio.data.model.AnswerError
+import com.vysio.data.model.Feature
 import com.vysio.data.model.AnswerReply
 import com.vysio.data.model.EmbeddingOutcome
 import com.vysio.data.model.ModelAnswer
@@ -28,9 +29,10 @@ class AskNotesUseCaseTest {
 
     private val search = mockk<SearchNotesUseCase>()
     private val prompts = mutableListOf<String>()
+    private val features = mutableListOf<Feature>()
     private var reply: AnswerReply = AnswerReply.Answered(ModelAnswer(false, "", emptyList()))
     private val answers = object : AnswerRepository {
-        override suspend fun answer(prompt: String): AnswerReply { prompts += prompt; return reply }
+        override suspend fun answer(prompt: String, feature: Feature): AnswerReply { prompts += prompt; features += feature; return reply }
     }
     private val ask = AskNotesUseCase(search, answers)
 
@@ -97,5 +99,48 @@ class AskNotesUseCaseTest {
         assertEquals(NotesAnswer.NotInNotes("I stopped this answer because it had a link."), ask("When is the dentist?"))
         // Without the defences it goes through: that's the "before".
         assertTrue(ask("When is the dentist?", safe = false) is NotesAnswer.Grounded)
+    }
+
+    // Day 25: the answer cache and the budget.
+    private val vectors = mapOf("When is the dentist?" to floatArrayOf(1f, 0f), "dentist when?" to floatArrayOf(0.98f, 0.05f))
+    private var version = 1L
+    private var free = 0
+    private val cached = AskNotesUseCase(
+        search, answers, Feature.ASK_NOTES, AnswerCache(embed = { vectors[it] }), notesVersion = { version }, onFreeAnswer = { free++ },
+    )
+
+    @Test fun aRepeatQuestionCostsNothing() = runTest {
+        found(hit(dentist, 0.7f))
+        reply = AnswerReply.Answered(ModelAnswer(true, "Friday at 5 pm.", listOf(ModelCitation(1, "5 pm Friday"))))
+        val first = cached("When is the dentist?")
+        assertEquals(first, cached("dentist when?")) // same meaning, same notes
+        assertEquals(1, prompts.size)
+        assertEquals(1, free)
+
+        version = 2 // a note was added: Gemini is asked again
+        cached("dentist when?")
+        assertEquals(2, prompts.size)
+    }
+
+    @Test fun notFoundIsAskedAgain() = runTest {
+        found(hit(dentist, 0.7f))
+        cached("When is the dentist?")
+        cached("When is the dentist?")
+        assertEquals(2, prompts.size) // "not in your notes" was never kept
+        assertEquals(0, free)
+    }
+
+    @Test fun eachCallIsMeteredUnderItsFeature() = runTest {
+        found(hit(dentist, 0.7f))
+        ask("When is the dentist?")
+        AskNotesUseCase(search, answers, Feature.EXAM)("When is the dentist?")
+        assertEquals(listOf(Feature.ASK_NOTES, Feature.EXAM), features)
+    }
+
+    @Test fun overBudgetSaysSo() = runTest {
+        found(hit(dentist, 0.7f))
+        reply = AnswerReply.Failed(AnswerError.BUDGET)
+        assertEquals(NotesAnswer.Failed(AskFailure.Gemini(AnswerError.BUDGET)), cached("When is the dentist?"))
+        assertEquals(0, free)
     }
 }

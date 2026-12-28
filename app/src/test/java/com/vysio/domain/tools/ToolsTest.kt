@@ -1,6 +1,7 @@
 package com.vysio.domain.tools
 
 import com.vysio.data.model.AnswerReply
+import com.vysio.data.model.Feature
 import com.vysio.data.model.EmbeddingOutcome
 import com.vysio.data.model.Task
 import com.vysio.data.repository.AnswerRepository
@@ -54,7 +55,7 @@ class ToolsTest {
     private val bill = note(1, "Electricity bill", "Due 22 December").copy(date = LocalDate.of(2026, 12, 22))
     private var found: EmbeddingOutcome<List<SearchResult>> = EmbeddingOutcome.Done(emptyList())
     private val search = mockk<SearchNotesUseCase>().also { coEvery { it(any(), any(), any()) } answers { found } }
-    private val unused = object : AnswerRepository { override suspend fun answer(prompt: String): AnswerReply = error("not asked") }
+    private val unused = object : AnswerRepository { override suspend fun answer(prompt: String, feature: Feature): AnswerReply = error("not asked") }
     private val searchTool = SearchNotesTool(AskNotesUseCase(search, unused))
 
     @Test fun searchIsAReadToolThatReturnsThePieces() = runTest {

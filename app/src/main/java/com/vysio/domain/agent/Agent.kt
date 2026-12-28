@@ -45,7 +45,7 @@ class Agent(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                emit(Step.Stopped("Couldn't reach the model: ${reason(e)}", changes.toList()))
+                emit(Step.Stopped(stopLine(e), changes.toList()))
                 return@flow
             }
             tokens += turn.tokens
@@ -86,11 +86,16 @@ class Agent(
         emit(Step.Stopped("Stopped after $maxSteps steps", changes.toList()))
     }
 
+    /** The budget isn't a failure to reach the model: the call was never made, on purpose. */
+    private fun stopLine(e: Exception): String =
+        if ((e as? BrainError)?.error == AnswerError.BUDGET) "You've used today's AI budget. It resets tomorrow."
+        else "Couldn't reach the model: ${reason(e)}"
+
     private fun reason(e: Exception): String = when ((e as? BrainError)?.error) {
         AnswerError.OFFLINE -> "no connection"
         AnswerError.QUOTA -> "Gemini is busy, wait a minute"
         AnswerError.BLOCKED -> "Gemini wouldn't answer this"
         AnswerError.GARBLED -> "the reply came back garbled"
-        AnswerError.SERVICE, null -> "Gemini had a problem"
+        AnswerError.SERVICE, AnswerError.BUDGET, null -> "Gemini had a problem"
     }
 }

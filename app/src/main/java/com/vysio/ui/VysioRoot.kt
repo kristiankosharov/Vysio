@@ -35,6 +35,7 @@ import com.vysio.ui.conversation.ConversationRoute
 import com.vysio.ui.components.AuroraBackground
 import com.vysio.ui.detail.NoteDetailRoute
 import com.vysio.ui.attack.AttackLabRoute
+import com.vysio.ui.costs.CostsRoute
 import com.vysio.ui.exam.ExamRoute
 import com.vysio.ui.experiment.ExperimentRoute
 import com.vysio.ui.meaning.MeaningLabRoute
@@ -64,6 +65,7 @@ private sealed interface Destination {
     data object SearchTest : Destination
     data object Exam : Destination
     data object AttackLab : Destination
+    data object Costs : Destination
     data object Memory : Destination
     /** [quote]: words to highlight, when opened from an answer's source. */
     data class NoteDetail(val id: Long, val quote: String? = null) : Destination
@@ -82,6 +84,7 @@ private fun Destination.route(): String = when (this) {
     Destination.SearchTest -> "search-test"
     Destination.Exam -> "exam"
     Destination.AttackLab -> "attack-lab"
+    Destination.Costs -> "costs"
     Destination.Memory -> "memory"
     is Destination.NoteDetail -> "note/$id" + (quote?.let { "?" + it.encoded() } ?: "")
 }
@@ -95,6 +98,7 @@ private fun destination(route: String): Destination = when {
     route == "search-test" -> Destination.SearchTest
     route == "exam" -> Destination.Exam
     route == "attack-lab" -> Destination.AttackLab
+    route == "costs" -> Destination.Costs
     route == "memory" -> Destination.Memory
     route.startsWith("note/") -> {
         val (id, quote) = route.removePrefix("note/").split("?", limit = 2).let { it[0] to it.getOrNull(1)?.decoded() }
@@ -160,6 +164,7 @@ fun VysioRoot() {
                             onOpenSearchTest = { open(Destination.SearchTest) },
                             onOpenExam = { open(Destination.Exam) },
                             onOpenAttackLab = { open(Destination.AttackLab) },
+                            onOpenCosts = { open(Destination.Costs) },
                         )
                         Destination.Tasks -> TasksRoute()
                         Destination.Vysio -> ConversationRoute(
@@ -172,6 +177,7 @@ fun VysioRoot() {
                         Destination.SearchTest -> SearchTestRoute(onBack = { nav.back()?.let { go(it, false) } })
                         Destination.Exam -> ExamRoute(onBack = { nav.back()?.let { go(it, false) } })
                         Destination.AttackLab -> AttackLabRoute(onBack = { nav.back()?.let { go(it, false) } })
+                        Destination.Costs -> CostsRoute(onBack = { nav.back()?.let { go(it, false) } })
                         Destination.Memory -> MemoryRoute(onBack = { nav.back()?.let { go(it, false) } })
                         is Destination.NoteDetail -> NoteDetailRoute(
                             noteId = target.id,

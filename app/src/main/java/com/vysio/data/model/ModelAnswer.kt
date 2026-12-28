@@ -12,5 +12,8 @@ sealed interface AnswerReply {
     data class Failed(val error: AnswerError) : AnswerReply
 }
 
-/** OFFLINE: no network or a timeout, worth trying again. GARBLED: the reply wasn't the JSON we asked for. */
-enum class AnswerError { OFFLINE, QUOTA, BLOCKED, SERVICE, GARBLED }
+/**
+ * OFFLINE: no network or a timeout, worth trying again. GARBLED: the reply wasn't the JSON we asked for.
+ * BUDGET: today's AI budget is used up, so the call was never made.
+ */
+enum class AnswerError { OFFLINE, QUOTA, BLOCKED, SERVICE, GARBLED, BUDGET }

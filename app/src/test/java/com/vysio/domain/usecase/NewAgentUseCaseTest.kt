@@ -1,6 +1,7 @@
 package com.vysio.domain.usecase
 
 import com.vysio.data.model.AnswerReply
+import com.vysio.data.model.Feature
 import com.vysio.data.model.BrainMessage
 import com.vysio.data.model.ToolCall
 import com.vysio.data.model.ToolSpec
@@ -45,7 +46,7 @@ class NewAgentUseCaseTest {
             return Brain { _: BrainMessage -> turns.removeFirst() }
         }
     }
-    private val unused = object : AnswerRepository { override suspend fun answer(prompt: String): AnswerReply = error("not asked") }
+    private val unused = object : AnswerRepository { override suspend fun answer(prompt: String, feature: Feature): AnswerReply = error("not asked") }
     private val useCase = NewAgentUseCase(
         assistant, memory,
         SearchNotesTool(AskNotesUseCase(mockk(), unused)),

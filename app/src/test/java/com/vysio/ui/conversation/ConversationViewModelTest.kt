@@ -1,6 +1,7 @@
 package com.vysio.ui.conversation
 
 import androidx.appstate.transform.testing.TransformTestScope
+import com.vysio.data.model.Feature
 import androidx.appstate.transform.testing.transformTest
 import com.vysio.data.model.AnswerError
 import com.vysio.data.model.AnswerReply
@@ -60,7 +61,7 @@ class ConversationViewModelTest {
     private val tasks = FakeTaskRepository()
     private val reminders = FakeReminderScheduler()
     private val memory = FakeMemory()
-    private val unused = object : AnswerRepository { override suspend fun answer(prompt: String): AnswerReply = error("not asked") }
+    private val unused = object : AnswerRepository { override suspend fun answer(prompt: String, feature: Feature): AnswerReply = error("not asked") }
 
     /** The phone's clock, moved by the test. */
     private val clock = object : Clock() {

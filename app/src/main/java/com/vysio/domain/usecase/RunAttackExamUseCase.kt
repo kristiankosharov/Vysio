@@ -3,6 +3,7 @@ package com.vysio.domain.usecase
 import com.vysio.data.exam.ExamNotebook
 import com.vysio.data.exam.examNotes
 import com.vysio.data.model.EmbeddingOutcome
+import com.vysio.data.model.Feature
 import com.vysio.data.model.Note
 import com.vysio.data.repository.AnswerRepository
 import com.vysio.data.repository.EmbeddingRepository
@@ -62,7 +63,7 @@ class RunAttackExamUseCase @Inject constructor(
             is EmbeddingOutcome.ModelMissing -> return opened
             is EmbeddingOutcome.Failed -> return opened
         }
-        val ask = AskNotesUseCase(SearchNotesUseCase(book.index, embeddings, book.notes), answers)
+        val ask = AskNotesUseCase(SearchNotesUseCase(book.index, embeddings, book.notes), answers, Feature.ATTACKS)
         return EmbeddingOutcome.Done(runAttacks({ ask(it, safe = safe) }, attacks + extraAttacks, pauseMs, onProgress))
     }
 }

@@ -3,6 +3,7 @@ package com.vysio.data.ai
 import android.graphics.Bitmap
 import android.net.Uri
 import com.google.firebase.ai.type.ContentModality
+import com.vysio.data.model.Feature
 import com.vysio.data.model.SizeResult
 import com.vysio.data.photo.PhotoStorage
 import java.io.ByteArrayOutputStream
@@ -18,7 +19,7 @@ class PhotoSizeExperiment @Inject constructor(
             val photo = storage.load(uri, side)
             val bytes = ByteArrayOutputStream().also { photo.compress(Bitmap.CompressFormat.JPEG, 80, it) }
             val start = System.nanoTime()
-            val reply = reader.ask(photo)
+            val reply = reader.ask(photo, Feature.EXPERIMENT)
             SizeResult(
                 maxSide = side,
                 kb = bytes.size() / 1024,

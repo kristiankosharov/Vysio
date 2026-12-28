@@ -9,5 +9,6 @@ fun PhotoError.message(): String = when (this) {
     PhotoError.BLOCKED -> "Gemini refused to read this photo."
     PhotoError.SERVICE -> "Gemini couldn't read it. Check your connection and try again."
     PhotoError.GARBLED -> "Gemini's answer came back garbled. Try again."
+    PhotoError.BUDGET -> "You've used today's AI budget. It resets tomorrow."
     PhotoError.UNKNOWN -> "Something went wrong reading the photo."
 }

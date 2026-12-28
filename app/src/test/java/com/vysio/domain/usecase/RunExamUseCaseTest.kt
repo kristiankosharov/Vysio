@@ -1,6 +1,7 @@
 package com.vysio.domain.usecase
 
 import com.vysio.data.model.AnswerError
+import com.vysio.data.model.Feature
 import com.vysio.data.model.AnswerReply
 import com.vysio.data.model.EmbeddingOutcome
 import com.vysio.data.model.ModelAnswer
@@ -26,7 +27,7 @@ class RunExamUseCaseTest {
     private var reply: AnswerReply = AnswerReply.Answered(ModelAnswer(false, "", emptyList()))
     private val prompts = mutableListOf<String>()
     private val answers = object : AnswerRepository {
-        override suspend fun answer(prompt: String): AnswerReply { prompts += prompt; return reply }
+        override suspend fun answer(prompt: String, feature: Feature): AnswerReply { prompts += prompt; return reply }
     }
     private val embedder = FakeEmbedder()
     private val provider = FakeEmbedderProvider(embedder)
