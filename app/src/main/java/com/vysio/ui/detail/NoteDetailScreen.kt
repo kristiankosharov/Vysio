@@ -60,6 +60,8 @@ import com.vysio.domain.model.SIMILAR_LIMIT
 import com.vysio.domain.model.SimilarNote
 import com.vysio.domain.usecase.findQuote
 import com.vysio.ui.components.KindChip
+import com.vysio.ui.components.OrdersBadge
+import com.vysio.domain.usecase.looksLikeOrders
 import com.vysio.ui.components.ModelMissingCard
 import com.vysio.ui.components.ScoreBar
 import com.vysio.ui.components.VysioIcons
@@ -167,6 +169,7 @@ private fun NoteBody(note: Note, highlight: String?, modifier: Modifier = Modifi
             }
         }
         Text(note.title.marked(titleMark, marker), style = MaterialTheme.typography.headlineSmall)
+        if (remember(note.text) { looksLikeOrders(note.text) }) OrdersBadge()
         if (note.text.isNotBlank()) {
             // Long notes fold to a few lines, so "Similar notes" stays close.
             var expanded by rememberSaveable { mutableStateOf(textMark != null) } // the quote may be past line 6

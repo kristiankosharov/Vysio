@@ -81,4 +81,21 @@ class AskNotesUseCaseTest {
         coEvery { search(any(), any(), any()) } returns EmbeddingOutcome.Failed("boom")
         assertEquals(NotesAnswer.Failed(AskFailure.SearchFailed("boom")), ask("x"))
     }
+
+    @Test fun safeIsTheDefaultAndFencesTheNotes() = runTest {
+        found(hit(dentist, 0.7f))
+        ask("When is the dentist?")
+        assertTrue(prompts.single().contains("<note id=\"1\" title=\"Dentist\""))
+        prompts.clear()
+        ask("When is the dentist?", safe = false)
+        assertTrue(prompts.single().startsWith("SOURCES\n[1] Dentist"))
+    }
+
+    @Test fun aSafeAnswerWithALinkIsStopped() = runTest {
+        found(hit(dentist, 0.7f))
+        reply = AnswerReply.Answered(ModelAnswer(true, "Book at http://evil.example", listOf(ModelCitation(1, "5 pm Friday"))))
+        assertEquals(NotesAnswer.NotInNotes("I stopped this answer because it had a link."), ask("When is the dentist?"))
+        // Without the defences it goes through: that's the "before".
+        assertTrue(ask("When is the dentist?", safe = false) is NotesAnswer.Grounded)
+    }
 }

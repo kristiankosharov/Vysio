@@ -11,7 +11,10 @@ import com.vysio.domain.tools.MakePlanTool
 import com.vysio.domain.tools.RememberTool
 import com.vysio.domain.tools.SearchNotesTool
 import com.vysio.domain.tools.SetReminderTool
+import com.vysio.domain.tools.Suspicion
 import com.vysio.domain.tools.ToolRunner
+import com.vysio.domain.tools.warningApprove
+import com.vysio.domain.tools.watchedBy
 import javax.inject.Inject
 
 /** A new chat and a new Agent for every goal, so one goal can't confuse the next. */
@@ -25,8 +28,9 @@ class NewAgentUseCase @Inject constructor(
     private val remember: RememberTool,
 ) {
     operator fun invoke(gate: ApprovalGate, onPlan: (List<String>) -> Unit, maxSteps: Int = 8): Agent {
-        val tools = listOf(MakePlanTool(onPlan), search, listTasks, createTask, setReminder, remember)
+        val suspicion = Suspicion() // a note that gives orders puts a warning on the next Allow card
+        val tools = listOf(MakePlanTool(onPlan), search.watchedBy(suspicion), listTasks, createTask, setReminder, remember)
         val brain = assistant.openBrain(tools.map { it.declaration }, agentRules(memory.facts()))
-        return Agent(brain, ToolRunner(tools) { tool, text -> gate.ask(text, tool) }, maxSteps)
+        return Agent(brain, ToolRunner(tools, warningApprove(gate, suspicion)), maxSteps)
     }
 }

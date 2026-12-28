@@ -72,6 +72,8 @@ import androidx.compose.ui.unit.dp
 import com.vysio.data.model.Note
 import com.vysio.data.model.NoteKind
 import com.vysio.ui.components.KindChip
+import com.vysio.ui.components.OrdersBadge
+import com.vysio.domain.usecase.looksLikeOrders
 import com.vysio.ui.components.Thumbnail
 import com.vysio.ui.components.VysioIcons
 import com.vysio.ui.components.VysioMark
@@ -96,8 +98,9 @@ fun NotesScreen(
     onOpenMeaningLab: () -> Unit,
     onOpenSearchTest: () -> Unit,
     onOpenExam: () -> Unit,
+    onOpenAttackLab: () -> Unit,
 ) {
-    val more = MoreActions(onOpenMemory, onOpenPhotoLab, onOpenMeaningLab, onOpenSearchTest, onOpenExam)
+    val more = MoreActions(onOpenMemory, onOpenPhotoLab, onOpenMeaningLab, onOpenSearchTest, onOpenExam, onOpenAttackLab)
     // Cards stagger in the first time they're shown, not every time they scroll back into view.
     val seen = remember { mutableSetOf<Long>() }
 
@@ -208,6 +211,7 @@ private fun NoteCard(note: Note, onClick: () -> Unit, modifier: Modifier = Modif
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (remember(note.text) { looksLikeOrders(note.text) }) OrdersBadge()
             }
             KindChip(note.kind)
         }
@@ -247,6 +251,7 @@ private class MoreActions(
     val onOpenMeaningLab: () -> Unit,
     val onOpenSearchTest: () -> Unit,
     val onOpenExam: () -> Unit,
+    val onOpenAttackLab: () -> Unit,
 )
 
 /** Top right: Memory, notification settings, and the labs. */
@@ -284,6 +289,7 @@ private fun MoreMenu(actions: MoreActions, modifier: Modifier = Modifier) {
             MenuItem("Search test", VysioIcons.Search, listOf(VysioColors.Sky, VysioColors.Violet), close, actions.onOpenSearchTest)
             // The exam calls Gemini 20 times: a debug build only.
             if (BuildConfig.DEBUG) MenuItem("Exam", VysioIcons.Science, listOf(VysioColors.Gold, VysioColors.Coral), close, actions.onOpenExam)
+            if (BuildConfig.DEBUG) MenuItem("Attack lab", VysioIcons.Warning, listOf(VysioColors.Coral, VysioColors.Pink), close, actions.onOpenAttackLab)
         }
     }
 }

@@ -18,6 +18,9 @@ import com.vysio.domain.tools.ApprovalGate
 import com.vysio.domain.tools.CreateTaskTool
 import com.vysio.domain.tools.ListTasksTool
 import com.vysio.domain.tools.SearchNotesTool
+import com.vysio.domain.tools.Suspicion
+import com.vysio.domain.tools.warningApprove
+import com.vysio.domain.tools.watchedBy
 import com.vysio.domain.tools.SetReminderTool
 import com.vysio.domain.tools.ToolRunner
 import com.vysio.ui.components.Approval
@@ -81,7 +84,7 @@ class VoiceViewModel internal constructor(
     private val gate = ApprovalGate()
 
     /** What PhoneBridge runs the agent's calls through: nothing that changes things runs without Allow. */
-    val runner = ToolRunner(listOf(search, listTasks, createTask, setReminder)) { tool, text -> gate.ask(text, tool) }
+    val runner = Suspicion().let { s -> ToolRunner(listOf(search.watchedBy(s), listTasks, createTask, setReminder), warningApprove(gate, s)) }
 
     // Only written here, on the main thread.
     private var voice by mutableStateOf(VoiceState(consent = consents.answer()))

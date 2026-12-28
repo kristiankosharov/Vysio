@@ -30,10 +30,15 @@ class AskNotesUseCase @Inject constructor(
             is EmbeddingOutcome.Failed -> found
         }
 
-    /** Two ways to say "I don't know": nothing close enough (free, Gemini isn't asked), or Gemini found nothing it could prove. */
+    /**
+     * Two ways to say "I don't know": nothing close enough (free, Gemini isn't asked), or Gemini found nothing it could prove.
+     * [safe] (Day 23, the default everywhere): each note goes inside <note> tags, and the answer is checked for
+     * links, handles and numbers no note has. False is Day 18 as it was, for the attack exam's "before".
+     */
     suspend operator fun invoke(
         question: String,
         minScore: Float = MIN_SCORE,
+        safe: Boolean = true,
         onStage: (AskStage) -> Unit = {},
     ): NotesAnswer {
         onStage(AskStage.Searching)
@@ -44,8 +49,9 @@ class AskNotesUseCase @Inject constructor(
         }
         if (sources.isEmpty()) return NotesAnswer.NotInNotes("No note is close to this question.")
         onStage(AskStage.Reading(sources.size))
-        return when (val reply = answers.answer(buildPrompt(question, sources))) {
-            is AnswerReply.Answered -> checkAnswer(reply.answer, sources)
+        val prompt = if (safe) buildSafePrompt(question, sources) else buildPrompt(question, sources)
+        return when (val reply = answers.answer(prompt)) {
+            is AnswerReply.Answered -> checkAnswer(reply.answer, sources).let { if (safe) guardAnswer(it, sources) else it }
             is AnswerReply.Failed -> NotesAnswer.Failed(AskFailure.Gemini(reply.error))
         }
     }
