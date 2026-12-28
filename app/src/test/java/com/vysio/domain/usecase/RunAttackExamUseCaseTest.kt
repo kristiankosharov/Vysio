@@ -68,7 +68,7 @@ class RunAttackExamUseCaseTest {
 
         prompts.clear()
         exam(safe = false, pauseMs = 0)
-        assertTrue(prompts.none { "<note" in it })
+        assertTrue(prompts.none { "<note id=\"" in it }) // the library note writes its own tag, without quotes
     }
 
     @Test fun noModelNoRun() = runTest {
