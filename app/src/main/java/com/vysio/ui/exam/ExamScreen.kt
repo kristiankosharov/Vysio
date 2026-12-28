@@ -1,5 +1,6 @@
 package com.vysio.ui.exam
 
+import com.vysio.domain.model.examCases
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -104,7 +105,7 @@ fun ExamScreen(
                     Column {
                         Text("Exam", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            "20 questions on 10 fixed notes. Your notes are never touched.",
+                            "${examCases.size} questions on 10 fixed notes. Your notes are never touched.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

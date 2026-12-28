@@ -92,6 +92,8 @@ import com.androidengineers.agent_quickstart_android.ui.ConversationViewModel as
 import com.vysio.domain.agent.Step
 import com.vysio.ui.components.ApprovalCard
 import com.vysio.ui.components.GlassCard
+import com.vysio.ui.components.FeedbackRow
+import com.vysio.data.model.FeedbackReason
 import com.vysio.ui.components.ModelMissingBanner
 import com.vysio.ui.components.VysioIcons
 import com.vysio.ui.components.enterAnimation
@@ -196,6 +198,7 @@ fun ConversationRoute(
         onDeny = { if (chatAsks) vm.answer(false) else voice.answer(false) },
         onOpenNote = onOpenNote,
         onOpenTasks = onOpenTasks,
+        feedback = FeedbackActions(vm::thumbsUp, vm::thumbsDown, vm::why),
         top = { ModelMissingBanner(Modifier.padding(horizontal = 16.dp)) },
         liveBar = if (state.live) LiveBarState(if (agora.isStarting) "Connecting…" else agora.agentStateLabel, agora.isStarting, agora.micRequestedEnabled) else null,
         onToggleMic = session::toggleMicrophone,
@@ -217,6 +220,13 @@ private fun AgoraSession.endSoon() {
     }
 }
 
+/** Day 26: the thumbs under each answer, by the exchange's id. */
+class FeedbackActions(
+    val onUp: (Int) -> Unit = {},
+    val onDown: (Int) -> Unit = {},
+    val onWhy: (Int, FeedbackReason) -> Unit = { _, _ -> },
+)
+
 /** The message bar during a live session. [label]: what the agent is doing. */
 @Immutable
 data class LiveBarState(val label: String, val connecting: Boolean, val micOn: Boolean)
@@ -235,6 +245,7 @@ fun ConversationScreen(
     onDeny: () -> Unit,
     onOpenNote: (id: Long, quote: String) -> Unit,
     onOpenTasks: () -> Unit,
+    feedback: FeedbackActions = FeedbackActions(),
     top: @Composable () -> Unit = {}, // the meaning model's card, while it's missing
     liveBar: LiveBarState? = null,
     onToggleMic: () -> Unit = {},
@@ -286,7 +297,7 @@ fun ConversationScreen(
                         items(state.items, key = { it.id }) { item ->
                             Box(Modifier.animateItem().enterAnimation()) {
                                 when (item) {
-                                    is Item.Exchange -> ExchangeView(item, onOpenNote, onOpenTasks)
+                                    is Item.Exchange -> ExchangeView(item, onOpenNote, onOpenTasks, feedback)
                                     is Item.Live -> LiveView(item)
                                     is Item.Notice -> Notice(item.text)
                                 }
@@ -414,7 +425,7 @@ private fun Empty(onSend: (String) -> Unit, modifier: Modifier = Modifier) {
 
 /** A message, the plan, the steps (folded to one line), and the end: an answer with its notes, or a stop. */
 @Composable
-private fun ExchangeView(e: Item.Exchange, onOpenNote: (Long, String) -> Unit, onOpenTasks: () -> Unit) {
+private fun ExchangeView(e: Item.Exchange, onOpenNote: (Long, String) -> Unit, onOpenTasks: () -> Unit, feedback: FeedbackActions) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         UserBubble(e.said, e.spoken)
         if (e.plan.isNotEmpty()) PlanCard(e.plan)
@@ -431,6 +442,7 @@ private fun ExchangeView(e: Item.Exchange, onOpenNote: (Long, String) -> Unit, o
                 sentLine(piecesSent(e.steps))?.let { Small(it) }
                 if (end.changes.isNotEmpty()) Changes(end.changes, onOpenTasks)
                 if (end.steps > 1) Small(usageLine(end.steps, end.tokens))
+                FeedbackRow(e.feedback, { feedback.onUp(e.id) }, { feedback.onDown(e.id) }, { feedback.onWhy(e.id, it) })
             }
             is Step.Stopped -> {
                 Amber("Stopped", end.why)

@@ -36,6 +36,10 @@ import com.vysio.ui.components.AuroraBackground
 import com.vysio.ui.detail.NoteDetailRoute
 import com.vysio.ui.attack.AttackLabRoute
 import com.vysio.ui.costs.CostsRoute
+import com.vysio.ui.health.HealthRoute
+import com.vysio.ui.production.ProductionLinks
+import com.vysio.ui.production.ProductionRoute
+import com.vysio.ui.week.ThisWeekRoute
 import com.vysio.ui.exam.ExamRoute
 import com.vysio.ui.experiment.ExperimentRoute
 import com.vysio.ui.meaning.MeaningLabRoute
@@ -66,6 +70,9 @@ private sealed interface Destination {
     data object Exam : Destination
     data object AttackLab : Destination
     data object Costs : Destination
+    data object Health : Destination
+    data object ThisWeek : Destination
+    data object Production : Destination
     data object Memory : Destination
     /** [quote]: words to highlight, when opened from an answer's source. */
     data class NoteDetail(val id: Long, val quote: String? = null) : Destination
@@ -85,6 +92,9 @@ private fun Destination.route(): String = when (this) {
     Destination.Exam -> "exam"
     Destination.AttackLab -> "attack-lab"
     Destination.Costs -> "costs"
+    Destination.Health -> "ai-health"
+    Destination.ThisWeek -> "this-week"
+    Destination.Production -> "production"
     Destination.Memory -> "memory"
     is Destination.NoteDetail -> "note/$id" + (quote?.let { "?" + it.encoded() } ?: "")
 }
@@ -99,6 +109,9 @@ private fun destination(route: String): Destination = when {
     route == "exam" -> Destination.Exam
     route == "attack-lab" -> Destination.AttackLab
     route == "costs" -> Destination.Costs
+    route == "ai-health" -> Destination.Health
+    route == "this-week" -> Destination.ThisWeek
+    route == "production" -> Destination.Production
     route == "memory" -> Destination.Memory
     route.startsWith("note/") -> {
         val (id, quote) = route.removePrefix("note/").split("?", limit = 2).let { it[0] to it.getOrNull(1)?.decoded() }
@@ -165,6 +178,9 @@ fun VysioRoot() {
                             onOpenExam = { open(Destination.Exam) },
                             onOpenAttackLab = { open(Destination.AttackLab) },
                             onOpenCosts = { open(Destination.Costs) },
+                            onOpenHealth = { open(Destination.Health) },
+                            onOpenThisWeek = { open(Destination.ThisWeek) },
+                            onOpenProduction = { open(Destination.Production) },
                         )
                         Destination.Tasks -> TasksRoute()
                         Destination.Vysio -> ConversationRoute(
@@ -178,6 +194,21 @@ fun VysioRoot() {
                         Destination.Exam -> ExamRoute(onBack = { nav.back()?.let { go(it, false) } })
                         Destination.AttackLab -> AttackLabRoute(onBack = { nav.back()?.let { go(it, false) } })
                         Destination.Costs -> CostsRoute(onBack = { nav.back()?.let { go(it, false) } })
+                        Destination.Health -> HealthRoute(onBack = { nav.back()?.let { go(it, false) } })
+                        Destination.ThisWeek -> ThisWeekRoute(
+                            onBack = { nav.back()?.let { go(it, false) } },
+                            onOpenNote = { open(Destination.NoteDetail(it)) },
+                        )
+                        Destination.Production -> ProductionRoute(
+                            onBack = { nav.back()?.let { go(it, false) } },
+                            links = ProductionLinks(
+                                exam = { open(Destination.Exam) },
+                                attackLab = { open(Destination.AttackLab) },
+                                costs = { open(Destination.Costs) },
+                                health = { open(Destination.Health) },
+                                thisWeek = { open(Destination.ThisWeek) },
+                            ),
+                        )
                         Destination.Memory -> MemoryRoute(onBack = { nav.back()?.let { go(it, false) } })
                         is Destination.NoteDetail -> NoteDetailRoute(
                             noteId = target.id,

@@ -1,5 +1,6 @@
 package com.vysio.ui.exam
 
+import com.vysio.domain.model.examCases
 import androidx.appstate.transform.testing.TransformTestScope
 import com.vysio.data.model.Feature
 import androidx.appstate.transform.testing.transformTest
@@ -69,7 +70,7 @@ class ExamViewModelTest {
         assertEquals("baseline", state.result!!.card.label)
         assertEquals(6, state.result!!.card.score)
         assertEquals(listOf("old", "baseline"), state.history.map { it.label })
-        assertEquals(20, state.question)
+        assertEquals(examCases.size, state.question)
     }
 
     @Test fun aBlankLabelGetsANumber() = transformTest {

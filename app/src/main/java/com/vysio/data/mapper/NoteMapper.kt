@@ -15,6 +15,7 @@ fun NoteEntity.toDomain() = Note(
     todos = todos.lines().filter { it.isNotBlank() },
     photoPath = photoPath,
     createdAt = createdAt,
+    demo = demo,
 )
 
 fun Note.toEntity() = NoteEntity(
@@ -27,4 +28,5 @@ fun Note.toEntity() = NoteEntity(
     todos = todos.joinToString("\n"),
     photoPath = photoPath,
     createdAt = createdAt,
+    demo = demo,
 )

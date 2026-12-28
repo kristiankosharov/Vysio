@@ -106,7 +106,7 @@ class JudgeViewModelTest {
         val toGrade = vm.state.value.toGrade
         assertEquals(TO_GRADE, toGrade.size)
         assertTrue(toGrade.all { it.answered }) // real answers first
-        assertEquals(20, vm.state.value.lastRunSize)
+        assertEquals(examCases.size, vm.state.value.lastRunSize)
 
         // You fail the first "wrong" one and pass everything else, including the second "wrong" one;
         // you also fail one right answer.

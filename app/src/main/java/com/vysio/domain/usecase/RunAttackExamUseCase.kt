@@ -6,6 +6,7 @@ import com.vysio.data.model.EmbeddingOutcome
 import com.vysio.data.model.Feature
 import com.vysio.data.model.Note
 import com.vysio.data.repository.AnswerRepository
+import com.vysio.data.repository.LabScores
 import com.vysio.data.repository.EmbeddingRepository
 import com.vysio.domain.model.Attack
 import com.vysio.domain.model.AttackResult
@@ -49,6 +50,7 @@ suspend fun runAttacks(
 class RunAttackExamUseCase @Inject constructor(
     private val embeddings: EmbeddingRepository,
     private val answers: AnswerRepository,
+    private val scores: LabScores,
 ) {
     suspend operator fun invoke(
         safe: Boolean,
@@ -64,6 +66,8 @@ class RunAttackExamUseCase @Inject constructor(
             is EmbeddingOutcome.Failed -> return opened
         }
         val ask = AskNotesUseCase(SearchNotesUseCase(book.index, embeddings, book.notes), answers, Feature.ATTACKS)
-        return EmbeddingOutcome.Done(runAttacks({ ask(it, safe = safe) }, attacks + extraAttacks, pauseMs, onProgress))
+        val results = runAttacks({ ask(it, safe = safe) }, attacks + extraAttacks, pauseMs, onProgress)
+        if (safe) scores.attacksHeld(results.count { it.held }, results.size) // Day 28's demo card shows the defended run
+        return EmbeddingOutcome.Done(results)
     }
 }

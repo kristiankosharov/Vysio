@@ -9,4 +9,7 @@ interface NoteRepository {
     suspend fun getAll(): List<Note>
     suspend fun getById(id: Long): Note?
     suspend fun insert(note: Note): Long
+
+    /** Removes only the notes demo mode added, and returns their ids so their search pieces can go too. */
+    suspend fun deleteDemo(): List<Long> = emptyList()
 }

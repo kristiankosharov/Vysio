@@ -23,7 +23,7 @@ class JudgeRepositoryImpl @Inject constructor(private val caller: JudgeCaller) :
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        Log.w("Judge", "${setup.model} failed: ${e.javaClass.simpleName}: ${e.message} / ${e.cause?.message}")
+        Log.w("Judge", "${setup.model} failed: ${e.javaClass.simpleName}") // the type only: a message can hold user text
         JudgeReply.Failed(e.toAnswerError())
     }
 }

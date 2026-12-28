@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.type.GenerateContentResponse
 import com.google.firebase.ai.type.content
-import com.vysio.data.cost.CostMeter
 import com.vysio.data.model.Feature
 import com.vysio.di.PhotoReaderModel
 import java.time.LocalDate
@@ -18,11 +17,11 @@ import javax.inject.Singleton
 @Singleton
 class GeminiPhotoReader @Inject constructor(
     @param:PhotoReaderModel private val model: dagger.Lazy<GenerativeModel>,
-    private val meter: CostMeter,
+    private val toolkit: AiToolkit,
 ) {
     // Image and text in the same content block. Today's date lets the model turn "this Friday" into a date.
     suspend fun ask(photo: Bitmap, feature: Feature = Feature.SNAP, today: LocalDate = LocalDate.now()): GenerateContentResponse =
-        meter.metered(feature) {
+        toolkit.call(feature) {
             model.get().generateContent(
                 content {
                     image(photo)

@@ -8,6 +8,7 @@ enum class Feature(val label: String, val budgeted: Boolean) {
     ASK_NOTES("Ask your notes", true),
     AGENT("Agent", true),
     SNAP("Snap a photo", true),
+    DESIGN_SCREEN("This week", true),
     EXAM("Exam", false),
     JUDGE("Judge", false),
     ATTACKS("Attack lab", false),

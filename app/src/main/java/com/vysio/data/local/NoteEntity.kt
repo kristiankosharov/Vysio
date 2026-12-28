@@ -1,5 +1,6 @@
 package com.vysio.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -14,4 +15,5 @@ data class NoteEntity(
     val todos: String,         // one per line
     val photoPath: String?,
     val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "0") val demo: Boolean = false,
 )

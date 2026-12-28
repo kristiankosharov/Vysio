@@ -14,8 +14,9 @@ import com.vysio.data.ai.JudgeCaller
 import com.vysio.data.ai.ToolChatStarter
 import com.vysio.data.ai.verdictSchema
 import com.vysio.data.ai.answerSchema
-import com.vysio.data.ai.metered
-import com.vysio.data.cost.CostMeter
+import com.vysio.data.ai.screenInstruction
+import com.vysio.data.ai.screenSchema
+import com.vysio.data.ai.AiToolkit
 import com.vysio.data.model.Feature
 import com.vysio.data.ai.noteSchema
 import com.vysio.data.ai.notesAnswerInstruction
@@ -32,6 +33,9 @@ import javax.inject.Singleton
 
 /** The Gemini model that answers questions from the user's notes, with citations. */
 @Qualifier @Retention(AnnotationRetention.BINARY) annotation class NotesAnswerModel
+
+/** Day 27: the Gemini model that designs the This week screen from the catalogue's blocks. */
+@Qualifier @Retention(AnnotationRetention.BINARY) annotation class ScreenDesignModel
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -51,6 +55,21 @@ object AiModule {
 
     @Provides @Singleton @NotesAnswerModel
     fun notesAnswerModel(): GenerativeModel = buildNotesAnswerModel(notesAnswerInstruction())
+
+    @Provides @Singleton @ScreenDesignModel
+    fun screenDesignModel(): GenerativeModel =
+        Firebase.ai(backend = GenerativeBackend.googleAI())
+            .generativeModel(
+                modelName = ANSWER_MODEL,
+                systemInstruction = content { text(screenInstruction) },
+                generationConfig = generationConfig {
+                    temperature = 0f
+                    responseMimeType = "application/json"
+                    responseSchema = screenSchema
+                    maxOutputTokens = 1_000 // ten short blocks
+                    thinkingConfig = thinkingConfig { thinkingLevel = ThinkingLevel.MINIMAL }
+                },
+            )
 
     /** Public so an experiment can build one with a rule taken out. */
     fun buildNotesAnswerModel(instruction: String): GenerativeModel =
@@ -82,7 +101,7 @@ object AiModule {
 
     /** The exam's judge. One model per model name and rubric, built on first use. */
     @Provides @Singleton
-    fun judgeCaller(meter: CostMeter): JudgeCaller {
+    fun judgeCaller(toolkit: AiToolkit): JudgeCaller {
         val models = mutableMapOf<Pair<String, String>, GenerativeModel>()
         return JudgeCaller { model, instruction, prompt ->
             val judge = synchronized(models) {
@@ -99,7 +118,7 @@ object AiModule {
                         )
                 }
             }
-            meter.metered(Feature.JUDGE, model) { judge.generateContent(prompt) }.text.orEmpty()
+            toolkit.call(Feature.JUDGE, model) { judge.generateContent(prompt) }.text.orEmpty()
         }
     }
 }

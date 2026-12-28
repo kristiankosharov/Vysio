@@ -14,4 +14,7 @@ interface NoteIndexRepository {
 
     /** Every stored piece made by the current model. Empty with no model. */
     suspend fun chunks(): List<IndexedChunk>
+
+    /** A deleted note's pieces, so search never finds a note that isn't there. */
+    suspend fun remove(noteId: Long) {}
 }

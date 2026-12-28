@@ -17,6 +17,11 @@ import com.vysio.domain.tools.ApprovalGate
 import com.vysio.domain.tools.SetReminderTool
 import com.vysio.domain.usecase.NewAgentUseCase
 import com.vysio.ui.components.Approval
+import com.vysio.ui.components.FeedbackStage
+import com.vysio.data.model.Feature
+import com.vysio.data.model.Feedback
+import com.vysio.data.model.FeedbackReason
+import com.vysio.domain.usecase.AiHealthUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -45,6 +50,7 @@ sealed interface Item {
         val plan: List<String> = emptyList(),
         val steps: List<Step> = emptyList(),
         val end: Step? = null,
+        val feedback: FeedbackStage = FeedbackStage.NONE,
     ) : Item
 
     /**
@@ -84,13 +90,15 @@ class ConversationViewModel internal constructor(
     private val clock: Clock,
     stateDispatcher: CoroutineDispatcher,
     scope: CoroutineScope,
+    private val sendFeedback: (Feedback) -> Unit = {},
 ) : ViewModel(scope) {
 
     @Inject constructor(
         newAgent: NewAgentUseCase,
         clock: Clock,
         @DefaultDispatcher stateDispatcher: CoroutineDispatcher,
-    ) : this(newAgent, clock, stateDispatcher, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
+        health: AiHealthUseCase,
+    ) : this(newAgent, clock, stateDispatcher, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), health::send)
 
     private val gate = ApprovalGate()
 
@@ -228,6 +236,20 @@ class ConversationViewModel internal constructor(
     /** The answer to the card above the message bar. Nothing waiting: nothing happens. */
     fun answer(allow: Boolean) {
         gate.pending.value?.answer?.complete(allow)
+    }
+
+    /** Day 26: a thumbs up is sent at once. A thumbs down waits for its reason, then is sent. Once per answer. */
+    fun thumbsUp(id: Int) = feedback(id, helpful = true, why = null)
+
+    fun thumbsDown(id: Int) = update(id) { if (it.feedback == FeedbackStage.NONE) it.copy(feedback = FeedbackStage.WHY) else it }
+
+    fun why(id: Int, reason: FeedbackReason) = feedback(id, helpful = false, why = reason)
+
+    private fun feedback(id: Int, helpful: Boolean, why: FeedbackReason?) {
+        val e = exchange(id) ?: return
+        if (e.feedback == FeedbackStage.SENT || e.end !is Step.Answer) return
+        sendFeedback(Feedback(Feature.AGENT, helpful, why)) // labels only: never the question or the answer
+        update(id) { it.copy(feedback = FeedbackStage.SENT) }
     }
 
     fun notificationsOff() {

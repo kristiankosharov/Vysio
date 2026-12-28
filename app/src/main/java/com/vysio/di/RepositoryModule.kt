@@ -2,6 +2,8 @@ package com.vysio.di
 
 import com.vysio.data.repository.AnswerRepository
 import com.vysio.data.repository.AnswerRepositoryImpl
+import com.vysio.data.repository.ScreenRepository
+import com.vysio.data.repository.ScreenRepositoryImpl
 import com.vysio.data.repository.AssistantRepository
 import com.vysio.data.repository.AssistantRepositoryImpl
 import com.vysio.data.repository.TaskRepository
@@ -35,6 +37,7 @@ abstract class RepositoryModule {
     @Binds @Singleton abstract fun noteIndex(impl: NoteIndexRepositoryImpl): NoteIndexRepository
     @Binds @Singleton abstract fun probes(impl: ProbeRepositoryImpl): ProbeRepository
     @Binds @Singleton abstract fun answers(impl: AnswerRepositoryImpl): AnswerRepository
+    @Binds @Singleton abstract fun screens(impl: ScreenRepositoryImpl): ScreenRepository
     @Binds @Singleton abstract fun tasks(impl: TaskRepositoryImpl): TaskRepository
     @Binds @Singleton abstract fun assistant(impl: AssistantRepositoryImpl): AssistantRepository
     @Binds @Singleton abstract fun experiments(impl: ExperimentRepositoryImpl): ExperimentRepository

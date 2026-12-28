@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -6,6 +8,13 @@ plugins {
     alias(libs.plugins.google.services)
     alias(libs.plugins.kover)
 }
+
+// Measure's key and URL (Day 26), from local.properties: never committed, the repo is public.
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
+}
+val measureKey = localProperties.getProperty("MEASURE_API_KEY").orEmpty()
+val measureUrl = localProperties.getProperty("MEASURE_API_URL").orEmpty()
 
 android {
     namespace = "com.vysio"
@@ -21,6 +30,11 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        manifestPlaceholders["measureApiKey"] = measureKey
+        manifestPlaceholders["measureApiUrl"] = measureUrl
+        // Without a key (CI, a fresh clone) Measure is never started: calls still go to the health screen.
+        buildConfigField("boolean", "MEASURE_ON", "${measureKey.isNotBlank() && measureUrl.isNotBlank()}")
     }
 
     buildTypes {
@@ -85,6 +99,9 @@ dependencies {
     // Live voice (Day 21): Agora's quickstart in its own module, and OkHttp for the bridge that runs its tools here.
     implementation(project(":agora"))
     implementation(libs.okhttp)
+
+    // Measure (Day 26): a span and an ai_call event for every AI call, numbers and labels only.
+    implementation(libs.measure.android)
 
     // Room: the one notes table every later day reads from.
     implementation(libs.androidx.room.ktx)

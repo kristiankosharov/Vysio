@@ -1,5 +1,6 @@
 package com.vysio.ui.attack
 
+import com.vysio.data.repository.LabScores
 import androidx.appstate.transform.testing.TransformTestScope
 import com.vysio.data.model.Feature
 import androidx.appstate.transform.testing.transformTest
@@ -28,7 +29,7 @@ class AttackLabViewModelTest {
     }
 
     private fun TransformTestScope.newViewModel(provider: FakeEmbedderProvider = FakeEmbedderProvider()) = AttackLabViewModel(
-        RunAttackExamUseCase(EmbeddingRepositoryImpl(provider), answers),
+        RunAttackExamUseCase(EmbeddingRepositoryImpl(provider), answers, LabScores()),
         pauseMs = 0,
         stateDispatcher = testDispatcher,
         scope = backgroundScope,

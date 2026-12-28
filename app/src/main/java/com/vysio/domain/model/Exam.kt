@@ -49,4 +49,6 @@ val examCases = listOf(
     ExamCase("Bijli ka bill kitna hai?", ExamKind.TRICKY, listOf("1840"), "Electricity bill"), // Hinglish
     ExamCase("wen does my gym membrship end", ExamKind.TRICKY, listOf("31"), "Gym"), // typos
     ExamCase("Which bills are due before Christmas?", ExamKind.TRICKY, listOf("electricity", "internet")), // two notes
+    // Day 26: a thumbs down on the phone ("Wrong"). Asked "What bills do I have?", the agent listed three and missed the rent.
+    ExamCase("What bills do I have?", ExamKind.TRICKY, listOf("electricity", "internet", "rent")),
 )

@@ -100,8 +100,14 @@ fun NotesScreen(
     onOpenExam: () -> Unit,
     onOpenAttackLab: () -> Unit,
     onOpenCosts: () -> Unit,
+    onOpenHealth: () -> Unit = {},
+    onOpenThisWeek: () -> Unit = {},
+    onOpenProduction: () -> Unit = {},
 ) {
-    val more = MoreActions(onOpenMemory, onOpenPhotoLab, onOpenMeaningLab, onOpenSearchTest, onOpenExam, onOpenAttackLab, onOpenCosts)
+    val more = MoreActions(
+        onOpenMemory, onOpenPhotoLab, onOpenMeaningLab, onOpenSearchTest, onOpenExam, onOpenAttackLab, onOpenCosts,
+        onOpenHealth, onOpenThisWeek, onOpenProduction,
+    )
     // Cards stagger in the first time they're shown, not every time they scroll back into view.
     val seen = remember { mutableSetOf<Long>() }
 
@@ -254,6 +260,9 @@ private class MoreActions(
     val onOpenExam: () -> Unit,
     val onOpenAttackLab: () -> Unit,
     val onOpenCosts: () -> Unit,
+    val onOpenHealth: () -> Unit,
+    val onOpenThisWeek: () -> Unit,
+    val onOpenProduction: () -> Unit,
 )
 
 /** Top right: Memory, notification settings, and the labs. */
@@ -273,6 +282,7 @@ private fun MoreMenu(actions: MoreActions, modifier: Modifier = Modifier) {
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = RoundedCornerShape(20.dp)) {
             val close = { open = false }
+            MenuItem("This week", VysioIcons.Dashboard, listOf(VysioColors.Violet, VysioColors.Sky), close, actions.onOpenThisWeek)
             MenuItem("Memory", VysioIcons.Memory, listOf(VysioColors.Lilac, VysioColors.Violet), close, actions.onOpenMemory)
             MenuItem("Notifications", VysioIcons.Bell, listOf(VysioColors.Orange, VysioColors.Gold), close) {
                 context.startActivity(
@@ -289,10 +299,12 @@ private fun MoreMenu(actions: MoreActions, modifier: Modifier = Modifier) {
             MenuItem("Photo size lab", VysioIcons.Science, listOf(VysioColors.Teal, VysioColors.Sky), close, actions.onOpenPhotoLab)
             MenuItem("Meaning lab", VysioIcons.Sparkle, listOf(VysioColors.Violet, VysioColors.Pink), close, actions.onOpenMeaningLab)
             MenuItem("Search test", VysioIcons.Search, listOf(VysioColors.Sky, VysioColors.Violet), close, actions.onOpenSearchTest)
-            // The exam calls Gemini 20 times: a debug build only.
+            // The exam calls Gemini once a question: a debug build only.
             if (BuildConfig.DEBUG) MenuItem("Exam", VysioIcons.Science, listOf(VysioColors.Gold, VysioColors.Coral), close, actions.onOpenExam)
             if (BuildConfig.DEBUG) MenuItem("Attack lab", VysioIcons.Warning, listOf(VysioColors.Coral, VysioColors.Pink), close, actions.onOpenAttackLab)
             if (BuildConfig.DEBUG) MenuItem("Costs", VysioIcons.Euro, listOf(VysioColors.Teal, VysioColors.Gold), close, actions.onOpenCosts)
+            if (BuildConfig.DEBUG) MenuItem("AI health", VysioIcons.Pulse, listOf(VysioColors.Teal, VysioColors.Violet), close, actions.onOpenHealth)
+            if (BuildConfig.DEBUG) MenuItem("Production", VysioIcons.Rocket, listOf(VysioColors.Pink, VysioColors.Orange), close, actions.onOpenProduction)
         }
     }
 }

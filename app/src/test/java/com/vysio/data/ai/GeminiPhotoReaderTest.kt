@@ -1,7 +1,8 @@
 package com.vysio.data.ai
 
+import com.vysio.testing.reply
 import android.graphics.Bitmap
-import com.vysio.testing.testMeter
+import com.vysio.testing.testToolkit
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.GenerateContentResponse
@@ -22,12 +23,12 @@ class GeminiPhotoReaderTest {
 
     @Test fun sendsThePhotoAndTodaysDateInOneMessage() = runTest {
         val photo = mockk<Bitmap>()
-        val response = mockk<GenerateContentResponse> { every { usageMetadata } returns null }
+        val response = reply("{}", usage = null)
         val model = mockk<GenerativeModel>()
         val sent = slot<Content>()
         coEvery { model.generateContent(capture(sent), *anyVararg()) } returns response
         var created = 0
-        val reader = GeminiPhotoReader({ created++; model }, testMeter())
+        val reader = GeminiPhotoReader({ created++; model }, testToolkit())
 
         assertEquals(0, created) // Firebase isn't touched until the first call
         val result = reader.ask(photo, today = LocalDate.of(2026, 12, 15))

@@ -26,6 +26,8 @@ class NoteRepositoryImplTest {
         override fun all(): Flow<List<NoteEntity>> = rows
         override suspend fun list(): List<NoteEntity> = rows.value
         override suspend fun byId(id: Long): NoteEntity? = rows.value.firstOrNull { it.id == id }
+        override suspend fun demoIds(): List<Long> = rows.value.filter { it.demo }.map { it.id }
+        override suspend fun deleteDemo() { rows.value = rows.value.filterNot { it.demo } }
     }
 
     private val dao = FakeDao()

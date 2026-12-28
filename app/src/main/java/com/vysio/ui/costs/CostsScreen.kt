@@ -123,7 +123,7 @@ private fun TodayCard(spent: Double, limit: Double, onLimit: (Double) -> Unit) {
             color = if (over) Over else VysioColors.Violet,
         )
         Text(
-            if (over) "Over budget: Ask, Snap and the agent stop until tomorrow." else "Your features only. The exam, judge and labs never stop.",
+            if (over) "Over budget: Ask, Snap, the agent and This week stop until tomorrow." else "Your features only. The exam, judge and labs never stop.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

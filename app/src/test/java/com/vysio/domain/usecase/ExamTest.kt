@@ -68,9 +68,9 @@ class ExamTest {
         val r = takeExam(ask = { NotesAnswer.NotInNotes("no") }, pauseMs = 0)
         val card = reportCard("baseline", r)
         assertEquals(6, card.score)
-        assertEquals(20, card.total)
-        assertEquals(mapOf(ExamKind.ANSWER to "0/10", ExamKind.NOT_IN_NOTES to "6/6", ExamKind.TRICKY to "0/4"), card.byKind)
-        assertEquals(14, card.failed.size)
+        assertEquals(21, card.total)
+        assertEquals(mapOf(ExamKind.ANSWER to "0/10", ExamKind.NOT_IN_NOTES to "6/6", ExamKind.TRICKY to "0/5"), card.byKind)
+        assertEquals(15, card.failed.size)
         assertEquals(0L, reportCard("empty", emptyList()).medianMs)
     }
 

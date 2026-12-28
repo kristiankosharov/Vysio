@@ -1,5 +1,8 @@
 package com.vysio.ui.conversation
 
+import com.vysio.data.model.Feedback
+import com.vysio.data.model.FeedbackReason
+import com.vysio.ui.components.FeedbackStage
 import androidx.appstate.transform.testing.TransformTestScope
 import com.vysio.data.model.Feature
 import androidx.appstate.transform.testing.transformTest
@@ -79,7 +82,9 @@ class ConversationViewModelTest {
         clock,
         stateDispatcher = testDispatcher,
         scope = backgroundScope,
+        sendFeedback = { feedback += it },
     )
+    private val feedback = mutableListOf<Feedback>()
 
     private fun TransformTestScope.settle() { advanceUntilIdle(); advance() }
 
@@ -90,6 +95,26 @@ class ConversationViewModelTest {
     private val remindRent = ToolCall("setReminder", args("message" to "Pay rent", "when" to "2026-12-21T09:00"), "r")
 
     private val ConversationViewModel.exchanges get() = state.value.items.filterIsInstance<Item.Exchange>()
+
+    @Test fun feedbackIsSentOncePerAnswerWithItsReason() = transformTest {
+        script.addAll(listOf(says("Friday."), says("900 lev.")))
+        val vm = newViewModel()
+        vm.send("When is rent due?")
+        settle()
+        vm.send("How much?")
+        settle()
+        val (first, second) = vm.exchanges
+        vm.thumbsUp(first.id)
+        vm.thumbsUp(first.id) // once only
+        vm.thumbsDown(second.id)
+        settle()
+        assertEquals(FeedbackStage.WHY, vm.exchanges[1].feedback)
+        vm.why(second.id, FeedbackReason.TOO_LONG)
+        vm.why(second.id, FeedbackReason.WRONG)
+        settle()
+        assertEquals(listOf(FeedbackStage.SENT, FeedbackStage.SENT), vm.exchanges.map { it.feedback })
+        assertEquals(listOf(Feedback(Feature.AGENT, true), Feedback(Feature.AGENT, false, FeedbackReason.TOO_LONG)), feedback)
+    }
 
     @Test fun aQuestionThenAFollowUpInTheSameChat() = transformTest {
         script.addAll(listOf(says("Friday the 3rd."), says("It's 900 lev.")))

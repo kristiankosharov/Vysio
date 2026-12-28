@@ -13,4 +13,5 @@ class NoteRepositoryImpl @Inject constructor(private val dao: NoteDao) : NoteRep
     override suspend fun getAll(): List<Note> = dao.list().map { it.toDomain() }
     override suspend fun getById(id: Long): Note? = dao.byId(id)?.toDomain()
     override suspend fun insert(note: Note): Long = dao.insert(note.toEntity())
+    override suspend fun deleteDemo(): List<Long> = dao.demoIds().also { dao.deleteDemo() }
 }

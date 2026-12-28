@@ -41,6 +41,8 @@ class NoteIndexRepositoryImpl @Inject constructor(
         return EmbeddingOutcome.Done(todo.size)
     }
 
+    override suspend fun remove(noteId: Long) = chunks.deleteNote(noteId)
+
     override suspend fun chunks(): List<IndexedChunk> {
         val modelId = embeddings.modelId() ?: return emptyList()
         return chunks.forModel(modelId).map { IndexedChunk(it.noteId, it.text, it.vector.toFloats()) }

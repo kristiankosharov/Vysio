@@ -26,6 +26,10 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Vysio">
+        <!-- Measure (Day 26). Filled from local.properties; empty in CI, where Measure is never started. -->
+        <meta-data android:name="sh.measure.android.API_KEY" android:value="${measureApiKey}" />
+        <meta-data android:name="sh.measure.android.API_URL" android:value="${measureApiUrl}" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

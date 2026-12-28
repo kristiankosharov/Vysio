@@ -13,6 +13,8 @@ data class Note(
     val todos: List<String>,
     val photoPath: String?,
     val createdAt: Long = System.currentTimeMillis(),
+    /** Day 28's demo mode put it here. Never mixed up with real notes: "Clear demo notes" removes only these. */
+    val demo: Boolean = false,
 )
 
 enum class NoteKind(val wire: String) {

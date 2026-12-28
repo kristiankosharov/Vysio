@@ -1,9 +1,11 @@
 package com.vysio.data.cost
 
+import com.vysio.testing.reply
+import com.vysio.testing.usage
 import com.google.firebase.ai.type.GenerateContentResponse
 import com.google.firebase.ai.type.UsageMetadata
 import com.vysio.data.ai.cost
-import com.vysio.data.ai.metered
+import com.vysio.testing.testToolkit
 import com.vysio.data.model.CallCost
 import com.vysio.data.model.Feature
 import com.vysio.data.model.OverBudget
@@ -81,17 +83,15 @@ class CostMeterTest {
     @Test fun overBudgetStopsBeforeTheCall() = runTest {
         val meter = testMeter(limitEur = 0.0)
         var called = false
-        val stopped = runCatching { meter.metered(Feature.ASK_NOTES) { called = true; mockk<GenerateContentResponse>() } }
+        val stopped = runCatching { testToolkit(meter).call(Feature.ASK_NOTES) { called = true; mockk<GenerateContentResponse>() } }
         assertTrue(stopped.exceptionOrNull() is OverBudget)
         assertFalse(called) // the money was never spent
     }
 
     @Test fun aMeteredCallIsRecorded() = runTest {
         val meter = testMeter()
-        val reply = mockk<GenerateContentResponse> {
-            every { usageMetadata } returns mockk(relaxed = true) { every { promptTokenCount } returns 2000 }
-        }
-        meter.metered(Feature.SNAP) { reply }
+        val reply = reply("{}", usage(input = 2000))
+        testToolkit(meter).call(Feature.SNAP) { reply }
         val calls = meter.snapshot.first().calls
         assertEquals(Feature.SNAP, calls.single().cost.feature)
         assertEquals(2000, calls.single().cost.input)

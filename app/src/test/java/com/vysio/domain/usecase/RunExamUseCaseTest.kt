@@ -1,5 +1,6 @@
 package com.vysio.domain.usecase
 
+import com.vysio.domain.model.examCases
 import com.vysio.data.model.AnswerError
 import com.vysio.data.model.Feature
 import com.vysio.data.model.AnswerReply
@@ -45,7 +46,7 @@ class RunExamUseCaseTest {
         assertEquals(7L, result.history.single().time)
         assertTrue(prompts.any { "BESCOM" in it }) // Gemini read the exam's notes, not the real ones
         val saved = history.lastAnswers()
-        assertEquals(20, saved.size)
+        assertEquals(examCases.size, saved.size)
         assertEquals(result.results.map { it.passed }, saved.map { it.passed })
     }
 
